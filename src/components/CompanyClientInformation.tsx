@@ -1019,7 +1019,7 @@ export default function CompanyClientInformation({
 
   const saveClientInformation = async () => {
     if (
-      organizationMode &&
+      organizationInformationDesign &&
       !createMode &&
       organizationFormSection === "banking"
     ) {
@@ -1222,7 +1222,8 @@ export default function CompanyClientInformation({
         }
         actions={
           (activeTab === "Client information" &&
-            (!organizationMode || organizationFormSection !== "email-history")) ||
+            (!organizationInformationDesign ||
+              organizationFormSection !== "email-history")) ||
           (!organizationMode && activeTab === "Contacts") ? (
             <>
               <PageActionButton onClick={saveClientInformation}>
@@ -1232,7 +1233,8 @@ export default function CompanyClientInformation({
                     ? "Create organization"
                     : activeTab === "Contacts"
                       ? "Update contacts"
-                      : organizationMode && organizationFormSection === "banking"
+                      : organizationInformationDesign &&
+                          organizationFormSection === "banking"
                         ? "Update bank information"
                       : "Update client information"}
               </PageActionButton>
@@ -1256,22 +1258,27 @@ export default function CompanyClientInformation({
         ) : activeTab === "Client information" ? (
           <div
             className={`flex w-full flex-col gap-6 ${
-              organizationMode && organizationFormSection === "counterparties"
+              organizationInformationDesign &&
+              organizationFormSection === "counterparties"
                 ? "max-w-[1440px]"
-                : organizationMode && organizationFormSection === "email-history"
+                : organizationInformationDesign &&
+                    organizationFormSection === "email-history"
                   ? "max-w-[1440px]"
-                : organizationMode && organizationFormSection === "users"
+                : organizationInformationDesign &&
+                    organizationFormSection === "users"
                   ? "max-w-[1180px]"
-                  : organizationMode && organizationFormSection === "banking"
+                  : organizationInformationDesign &&
+                      organizationFormSection === "banking"
                     ? "max-w-[1180px]"
-                  : organizationMode && organizationFormSection === "general"
+                  : organizationInformationDesign &&
+                      organizationFormSection === "general"
                     ? "max-w-[1180px]"
                     : organizationDesign
                       ? "max-w-[1180px]"
                     : "max-w-[980px]"
             }`}
           >
-            {organizationMode && (
+            {organizationInformationDesign && (
               <div
                 role="tablist"
                 aria-label="Organization settings sections"
@@ -1319,15 +1326,20 @@ export default function CompanyClientInformation({
             )}
             <div
               className={`max-w-full ${
-                organizationMode && organizationFormSection === "counterparties"
+                organizationInformationDesign &&
+                organizationFormSection === "counterparties"
                   ? "flex w-full flex-col gap-6"
-                  : organizationMode && organizationFormSection === "email-history"
+                  : organizationInformationDesign &&
+                      organizationFormSection === "email-history"
                     ? "flex w-full flex-col gap-6"
-                  : organizationMode && organizationFormSection === "users"
+                  : organizationInformationDesign &&
+                      organizationFormSection === "users"
                     ? "flex w-full flex-col gap-6"
-                    : organizationMode && organizationFormSection === "banking"
+                    : organizationInformationDesign &&
+                        organizationFormSection === "banking"
                       ? "flex w-full flex-col gap-6"
-                    : organizationMode && organizationFormSection === "general"
+                    : organizationInformationDesign &&
+                        organizationFormSection === "general"
                       ? "grid w-full grid-cols-1 gap-x-5 gap-y-4 rounded-xl border border-[#DDE7F0] bg-[#FBFDFE] p-5 lg:grid-cols-2"
                       : organizationDesign
                         ? "grid w-full grid-cols-1 gap-x-5 gap-y-4 rounded-xl border border-[#DDE7F0] bg-[#FBFDFE] p-5 lg:grid-cols-2"
@@ -1389,12 +1401,14 @@ export default function CompanyClientInformation({
                     </div>
                   </div>
                 )}
-              {organizationMode && organizationFormSection === "email-history" ? (
+              {organizationInformationDesign &&
+              organizationFormSection === "email-history" ? (
                 <OrganizationEmailHistoryView
                   organizationId={company.id}
                   organizationName={company.name}
                 />
-              ) : organizationMode && organizationFormSection === "users" ? (
+              ) : organizationInformationDesign &&
+                organizationFormSection === "users" ? (
                 <OrganizationUsersSettings
                   organizationId={company.id}
                   organizationName={company.name}
@@ -1402,7 +1416,7 @@ export default function CompanyClientInformation({
                     onNavigateToUserDirectory?.(audience)
                   }
                 />
-              ) : organizationMode &&
+              ) : organizationInformationDesign &&
                 organizationFormSection === "banking" ? (
                 <div className="flex w-full flex-col gap-4">
                   <div className="flex items-start justify-between gap-4">
@@ -1622,7 +1636,8 @@ export default function CompanyClientInformation({
                   role="status"
                   className="font-montserrat text-[13px] font-medium text-[#2EA96B] lg:col-span-2"
                 >
-                  {organizationMode && organizationFormSection === "banking"
+                  {organizationInformationDesign &&
+                  organizationFormSection === "banking"
                     ? "Bank information updated"
                     : "Client information updated"}
                 </span>
