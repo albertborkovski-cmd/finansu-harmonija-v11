@@ -479,9 +479,6 @@ export default function TrialBalanceReportView({
             <h2 className="mt-1 font-montserrat text-[22px] font-semibold leading-8 text-[#10233A]">
               {companyName}
             </h2>
-            <p className="font-montserrat text-[12px] font-medium text-[#7288A3]">
-              Report ID RPT-004 · Generated 17.06.2026
-            </p>
           </div>
           <div className="flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 font-montserrat text-[11px] font-semibold text-[#7288A3]">
@@ -505,33 +502,6 @@ export default function TrialBalanceReportView({
             </label>
           </div>
         </div>
-      </section>
-
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {[
-          ["Opening balance", TOTALS[0], TOTALS[1]],
-          ["Turnover during period", TOTALS[2], TOTALS[3]],
-          ["Closing balance", TOTALS[4], TOTALS[5]],
-        ].map(([label, debit, credit], index) => (
-          <div key={String(label)} className="rounded-xl border border-[#D3E1EC] bg-[#F8FDFF] p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-montserrat text-[13px] font-semibold text-[#10233A]">{String(label)}</span>
-              <span className="rounded-full bg-white px-2 py-1 font-montserrat text-[10px] font-semibold uppercase text-[#7288A3]">
-                {index === 1 ? "Period" : "Balance"}
-              </span>
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-4">
-              <div>
-                <p className="font-montserrat text-[10px] font-semibold uppercase text-[#7288A3]">Debit</p>
-                <p className="mt-1 font-montserrat text-[18px] font-semibold text-[#10233A]">{formatAmount(Number(debit))}</p>
-              </div>
-              <div className="border-l border-[#D3E1EC] pl-4">
-                <p className="font-montserrat text-[10px] font-semibold uppercase text-[#7288A3]">Credit</p>
-                <p className="mt-1 font-montserrat text-[18px] font-semibold text-[#007EA7]">{formatAmount(Number(credit))}</p>
-              </div>
-            </div>
-          </div>
-        ))}
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-4">
