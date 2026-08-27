@@ -6,6 +6,7 @@ export interface Company {
   client_since: number;
   action_required: number;
   company_status?: string;
+  logo_url?: string;
   client_type?: string;
   address?: string;
   email?: string;

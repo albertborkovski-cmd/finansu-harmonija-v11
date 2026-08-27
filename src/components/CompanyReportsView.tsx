@@ -22,6 +22,7 @@ import ColumnSortButton, { useMultiColumnSort } from "./ColumnSortButton";
 import { ResizeHandle, useColumnResize } from "./useColumnResize";
 import { HeaderBackButton } from "./SystemNavigation";
 import TrialBalanceReportView from "./TrialBalanceReportView";
+import { loadCompanyLogo } from "../lib/companyBranding";
 
 type ReportStatus = "Active" | "Pending" | "Processed" | "Inactive";
 
@@ -179,6 +180,7 @@ function csvValue(value: unknown) {
 }
 
 export default function CompanyReportsView({ company }: { company: Company }) {
+  const companyLogo = company.logo_url || loadCompanyLogo(company.id);
   const storageKey = `finansu-harmonija:v11:company-reports:${company.id}`;
   const [reports, setReports] = usePersistentState<CompanyReport[]>(
     storageKey,
@@ -313,6 +315,7 @@ export default function CompanyReportsView({ company }: { company: Company }) {
       return (
         <TrialBalanceReportView
           companyName={company.name}
+          companyLogo={companyLogo}
           onBack={() => setPreviewReport(null)}
         />
       );
@@ -320,6 +323,7 @@ export default function CompanyReportsView({ company }: { company: Company }) {
     return (
       <ReportPreview
         companyName={company.name}
+        companyLogo={companyLogo}
         report={previewReport}
         onBack={() => setPreviewReport(null)}
       />
@@ -640,7 +644,7 @@ const PREVIEW_COLUMNS = [
   "VAT classifier", "Risk type", "Review status", "Reviewer", "Notes",
 ];
 
-function ReportPreview({ companyName, report, onBack }: { companyName: string; report: CompanyReport; onBack: () => void }) {
+function ReportPreview({ companyName, companyLogo, report, onBack }: { companyName: string; companyLogo?: string; report: CompanyReport; onBack: () => void }) {
   const tableRef = useRef<HTMLDivElement>(null);
   const previewRows = Array.from({ length: 6 }, (_, index) => [
     String(index + 1),
@@ -687,6 +691,15 @@ function ReportPreview({ companyName, report, onBack }: { companyName: string; r
         actions={<PageActionButton onClick={exportPreview}>Export</PageActionButton>}
       />
       <CompanyBreadcrumb companyName={companyName} items={["Reports", "Report preview"]} />
+      {companyLogo && (
+        <div className="flex h-20 items-center rounded-xl border border-[#D3E1EC] bg-white px-5">
+          <img
+            src={companyLogo}
+            alt={`${companyName} company logo`}
+            className="max-h-14 max-w-[180px] object-contain"
+          />
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#D3E1EC] bg-[#F8FDFF] p-4 md:grid-cols-4">
         {[
           ["Report", report.name],

@@ -8,6 +8,8 @@ import {
   Plus,
   Landmark,
   Trash2,
+  Building2,
+  Upload,
 } from "lucide-react";
 import { supabase, type Company } from "../lib/supabase";
 import { PageActionButton, PageHeader } from "./PageHeader";
@@ -25,6 +27,7 @@ import { loadVatClassificationTemplateNames } from "./VatClassificationsView";
 import { loadGeneralLedgerTemplateNames } from "./GeneralLedgerView";
 import CompanyClientsView from "./CompanyClientsView";
 import { ensureOrganizationProductGroups } from "../lib/organizationProductGroups";
+import { loadCompanyLogo, saveCompanyLogo } from "../lib/companyBranding";
 
 const STATS_TABS = [
   "Stats",
@@ -809,6 +812,10 @@ export default function CompanyClientInformation({
   createMode?: boolean;
 }) {
   const organizationInformationDesign = organizationMode || organizationDesign;
+  const [companyLogo, setCompanyLogo] = useState(() =>
+    company.logo_url || loadCompanyLogo(company.id),
+  );
+  const [companyLogoError, setCompanyLogoError] = useState("");
   const [activeStatsTab, setActiveStatsTab] = useState("Stats");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -837,6 +844,33 @@ export default function CompanyClientInformation({
     setSaved(false);
     setSaveError("");
   }, [activeTab]);
+
+  useEffect(() => {
+    setCompanyLogo(company.logo_url || loadCompanyLogo(company.id));
+    setCompanyLogoError("");
+  }, [company.id, company.logo_url]);
+
+  const updateCompanyLogo = (file?: File) => {
+    if (!file) return;
+    if (!file.type.match(/^image\/(png|jpeg)$/)) {
+      setCompanyLogoError("Use a PNG or JPG image.");
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setCompanyLogoError("The logo must be smaller than 2 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const logo = typeof reader.result === "string" ? reader.result : "";
+      if (!logo) return;
+      setCompanyLogo(logo);
+      setCompanyLogoError("");
+      saveCompanyLogo(company.id, logo);
+      onCompanyUpdated?.({ ...company, logo_url: logo });
+    };
+    reader.readAsDataURL(file);
+  };
 
   useEffect(() => {
     setOrganizationBankAccounts(
@@ -1300,6 +1334,61 @@ export default function CompanyClientInformation({
                       : "flex w-[560px] flex-col gap-6"
               }`}
             >
+              {organizationInformationDesign &&
+                organizationFormSection === "general" && (
+                  <div className="flex items-center gap-4 rounded-lg border border-[#E3ECF3] bg-[#F8FAFC] p-4 lg:col-span-2">
+                    <div className="flex h-16 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#D3E1EC] bg-white">
+                      {companyLogo ? (
+                        <img
+                          src={companyLogo}
+                          alt={`${company.name} company logo`}
+                          className="max-h-full max-w-full object-contain p-2"
+                        />
+                      ) : (
+                        <Building2 size={26} className="text-[#8CA1B7]" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-montserrat text-[14px] font-semibold text-[#10233A]">
+                        Company logo
+                      </p>
+                      <p className="mt-0.5 font-montserrat text-[12px] text-[#879BB1]">
+                        PNG or JPG image. Used in reports and documents.
+                      </p>
+                      <div className="mt-2 flex flex-wrap items-center gap-4">
+                        <label className="inline-flex cursor-pointer items-center gap-2 font-montserrat text-[14px] font-medium text-[#007EA7] hover:text-[#006F91]">
+                          <Upload size={16} />
+                          {companyLogo ? "Replace logo" : "Upload logo"}
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg"
+                            className="hidden"
+                            onChange={(event) => updateCompanyLogo(event.target.files?.[0])}
+                          />
+                        </label>
+                        {companyLogo && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCompanyLogo("");
+                              setCompanyLogoError("");
+                              saveCompanyLogo(company.id, "");
+                              onCompanyUpdated?.({ ...company, logo_url: "" });
+                            }}
+                            className="font-montserrat text-[13px] font-medium text-[#7288A3] hover:text-[#D64545]"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      {companyLogoError && (
+                        <p className="mt-2 font-montserrat text-[12px] font-medium text-[#D64545]">
+                          {companyLogoError}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )}
               {organizationMode && organizationFormSection === "email-history" ? (
                 <OrganizationEmailHistoryView
                   organizationId={company.id}

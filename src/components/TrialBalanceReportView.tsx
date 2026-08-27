@@ -277,18 +277,24 @@ function exportCsv(rows: TrialBalanceRow[], companyName: string, from: string, t
   URL.revokeObjectURL(url);
 }
 
-function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, to: string) {
+function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, to: string, companyLogo?: string) {
   const document = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageWidth = document.internal.pageSize.getWidth();
+  const headingX = companyLogo ? 36 : 14;
+
+  if (companyLogo) {
+    const format = companyLogo.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
+    document.addImage(companyLogo, format, 14, 5, 16, 12);
+  }
 
   document.setTextColor(16, 35, 58);
   document.setFont("helvetica", "bold");
   document.setFontSize(17);
-  document.text("Trial Balance", 14, 10);
+  document.text("Trial Balance", headingX, 10);
   document.setFont("helvetica", "normal");
   document.setFontSize(9);
   document.setTextColor(114, 136, 163);
-  document.text(companyName, 14, 16);
+  document.text(companyName, headingX, 16);
   document.text(`${displayDate(from)} - ${displayDate(to)} | EUR`, pageWidth - 14, 16, { align: "right" });
   document.setDrawColor(211, 225, 236);
   document.setLineWidth(0.35);
@@ -381,9 +387,11 @@ function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, t
 
 export default function TrialBalanceReportView({
   companyName,
+  companyLogo,
   onBack,
 }: {
   companyName: string;
+  companyLogo?: string;
   onBack: () => void;
 }) {
   const [query, setQuery] = useState("");
@@ -552,7 +560,7 @@ export default function TrialBalanceReportView({
                     <button
                       type="button"
                       onClick={() => {
-                        if (exportFormat === "PDF") exportPdf(sortedRows, companyName, from, to);
+                        if (exportFormat === "PDF") exportPdf(sortedRows, companyName, from, to, companyLogo);
                         if (exportFormat === "CSV") exportCsv(sortedRows, companyName, from, to);
                         if (exportFormat === "Excel") exportExcel(sortedRows, companyName, from, to);
                         setExportOpen(false);
@@ -584,6 +592,13 @@ export default function TrialBalanceReportView({
       <section className="rounded-xl border border-[#D3E1EC] bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div>
+            {companyLogo && (
+              <img
+                src={companyLogo}
+                alt={`${companyName} company logo`}
+                className="mb-3 max-h-12 max-w-[180px] object-contain"
+              />
+            )}
             <p className="font-montserrat text-[12px] font-semibold uppercase tracking-[0.08em] text-[#007EA7]">
               Accounting report
             </p>
