@@ -808,6 +808,7 @@ export default function CompanyClientInformation({
   organizationDesign?: boolean;
   createMode?: boolean;
 }) {
+  const organizationInformationDesign = organizationMode || organizationDesign;
   const [activeStatsTab, setActiveStatsTab] = useState("Stats");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -825,7 +826,11 @@ export default function CompanyClientInformation({
     OrganizationBankAccount[]
   >(() => parseOrganizationBankAccounts(company.organization_bank_accounts));
   const [fields, setFields] = useState<FieldDefinition[]>(() =>
-    createClientFields(company, organizationMode, organizationDesign),
+    createClientFields(
+      company,
+      organizationInformationDesign,
+      organizationDesign,
+    ),
   );
 
   useEffect(() => {
@@ -844,7 +849,7 @@ export default function CompanyClientInformation({
       setFields((current) => {
         const refreshed = createClientFields(
           company,
-          organizationMode,
+          organizationInformationDesign,
           organizationDesign,
         );
         const currentValues = new Map(
@@ -881,10 +886,10 @@ export default function CompanyClientInformation({
       );
       window.removeEventListener("general-ledger-updated", refreshManagedFields);
     };
-  }, [company, organizationDesign, organizationMode]);
+  }, [company, organizationDesign, organizationInformationDesign]);
 
   useEffect(() => {
-    if (!organizationMode || createMode || !company.id) return;
+    if (!organizationInformationDesign || createMode || !company.id) return;
     let cancelled = false;
     Promise.all([
       supabase
@@ -935,7 +940,7 @@ export default function CompanyClientInformation({
     return () => {
       cancelled = true;
     };
-  }, [company.id, createMode, organizationMode]);
+  }, [company.id, createMode, organizationInformationDesign]);
 
   const updateField = (key: string, value: string) => {
     setSaved(false);
@@ -1043,7 +1048,7 @@ export default function CompanyClientInformation({
         company_type: values.companyType,
         service_scope: values.serviceScope ?? company.service_scope,
         client_notes: values.notes,
-        ...(organizationMode
+        ...(organizationInformationDesign
           ? {
               legal_form: values.legalForm,
               base_currency: values.baseCurrency,
@@ -1075,7 +1080,7 @@ export default function CompanyClientInformation({
             }
           : {}),
       };
-      if (organizationMode) {
+      if (organizationInformationDesign) {
         const { data: companyRows, error: companyLookupError } = await supabase
           .from("companies")
           .select("*");
@@ -1108,7 +1113,7 @@ export default function CompanyClientInformation({
             ...((saveResult.data?.[0] ?? {}) as Partial<Company>),
           } as Company)
         : ({ ...company, ...companyUpdate } as Company);
-      if (organizationMode) {
+      if (organizationInformationDesign) {
         const scopedSeriesType = `series::company::${savedCompany.id}`;
         await supabase
           .from("lookup_values")
@@ -1456,7 +1461,7 @@ export default function CompanyClientInformation({
               ) : (
                 fields
                   .filter((field) => {
-                    if (!organizationMode) {
+                    if (!organizationInformationDesign) {
                       return !CONTACT_FIELD_KEYS.has(field.key);
                     }
                     const isDigitizationField =
@@ -1492,14 +1497,14 @@ export default function CompanyClientInformation({
                   })
                   .map((field) => {
                     const dimension = ORGANIZATION_DIMENSION_EDITORS[field.key];
-                    return organizationMode &&
+                    return organizationInformationDesign &&
                       field.key === "counterpartiesSettings" ? (
                       <OrganizationCounterpartiesSettings
                         key={field.key}
                         value={field.value}
                         onChange={(value) => updateField(field.key, value)}
                       />
-                    ) : organizationMode && dimension ? (
+                    ) : organizationInformationDesign && dimension ? (
                       <div key={field.key} className="lg:col-span-2">
                         <DepartmentCodesEditor
                           value={field.value}
