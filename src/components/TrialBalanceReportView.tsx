@@ -253,32 +253,21 @@ function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, t
   const document = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageWidth = document.internal.pageSize.getWidth();
 
-  document.setFillColor(16, 35, 58);
-  document.rect(0, 0, pageWidth, 22, "F");
-  document.setTextColor(255, 255, 255);
+  document.setTextColor(16, 35, 58);
   document.setFont("helvetica", "bold");
   document.setFontSize(17);
   document.text("Trial Balance", 14, 10);
   document.setFont("helvetica", "normal");
   document.setFontSize(9);
+  document.setTextColor(114, 136, 163);
   document.text(companyName, 14, 16);
   document.text(`${displayDate(from)} - ${displayDate(to)} | EUR`, pageWidth - 14, 16, { align: "right" });
+  document.setDrawColor(211, 225, 236);
+  document.setLineWidth(0.35);
+  document.line(14, 22, pageWidth - 14, 22);
 
-  autoTable(document, {
-    startY: 28,
-    margin: { top: 14, left: 10, right: 10, bottom: 14 },
-    showHead: "everyPage",
-    rowPageBreak: "avoid",
-    head: [
-      [
-        { content: "Account code / Name", rowSpan: 2 },
-        { content: "Opening balance", colSpan: 2 },
-        { content: "Turnover during period", colSpan: 2 },
-        { content: "Closing balance", colSpan: 2 },
-      ],
-      ["Debit", "Credit", "Debit", "Credit", "Debit", "Credit"],
-    ],
-    body: rows.map((item) => [
+  const pdfRows = [
+    ...rows.map((item) => [
       `${item.code}  ${"   ".repeat(item.level)}${item.name}`,
       formatAmount(item.openingDebit),
       formatAmount(item.openingCredit),
@@ -287,7 +276,29 @@ function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, t
       formatAmount(item.closingDebit),
       formatAmount(item.closingCredit),
     ]),
-    foot: [["Total", ...TOTALS.map(formatAmount)]],
+    ["Total", ...TOTALS.map(formatAmount)],
+  ];
+  const rowsPerPage = 20;
+
+  for (let rowOffset = 0; rowOffset < pdfRows.length; rowOffset += rowsPerPage) {
+    if (rowOffset > 0) document.addPage();
+    const pageRows = pdfRows.slice(rowOffset, rowOffset + rowsPerPage);
+
+    autoTable(document, {
+    startY: rowOffset === 0 ? 28 : 14,
+    margin: { top: 14, left: 10, right: 10, bottom: 14 },
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
+    head: [[
+      "Account code / Name",
+      "Opening balance / Debit",
+      "Opening balance / Credit",
+      "Turnover / Debit",
+      "Turnover / Credit",
+      "Closing balance / Debit",
+      "Closing balance / Credit",
+    ]],
+    body: pageRows,
     theme: "grid",
     styles: {
       font: "helvetica",
@@ -304,12 +315,6 @@ function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, t
       fontStyle: "bold",
       halign: "center",
     },
-    footStyles: {
-      fillColor: [16, 35, 58],
-      textColor: [255, 255, 255],
-      fontStyle: "bold",
-      halign: "right",
-    },
     columnStyles: {
       0: { cellWidth: 92, halign: "left" },
       1: { halign: "right" },
@@ -321,24 +326,27 @@ function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, t
     },
     didParseCell: (data) => {
       if (data.section !== "body") return;
-      const sourceRow = rows[data.row.index];
-      if (!sourceRow) return;
-      if (sourceRow.level === 0) {
-        data.cell.styles.fillColor = [231, 244, 249];
+      if (pageRows[data.row.index]?.[0] === "Total") {
+        data.cell.styles.fillColor = [16, 35, 58];
+        data.cell.styles.textColor = [255, 255, 255];
         data.cell.styles.fontStyle = "bold";
-      } else if (sourceRow.summary) {
-        data.cell.styles.fillColor = [248, 253, 255];
-        data.cell.styles.fontStyle = "bold";
+        data.cell.styles.halign = "right";
+        return;
       }
+      data.cell.styles.fillColor =
+        data.row.index % 2 === 0 ? [248, 253, 255] : [255, 255, 255];
+      data.cell.styles.fontStyle = "normal";
     },
-    didDrawPage: () => {
-      const pageNumber = document.getNumberOfPages();
-      document.setFont("helvetica", "normal");
-      document.setFontSize(8);
-      document.setTextColor(114, 136, 163);
-      document.text(`Finansu Harmonija | Page ${pageNumber}`, pageWidth - 10, document.internal.pageSize.getHeight() - 6, { align: "right" });
-    },
-  });
+    });
+  }
+
+  for (let pageNumber = 1; pageNumber <= document.getNumberOfPages(); pageNumber += 1) {
+    document.setPage(pageNumber);
+    document.setFont("helvetica", "normal");
+    document.setFontSize(8);
+    document.setTextColor(114, 136, 163);
+    document.text(`Finansu Harmonija | Page ${pageNumber}`, pageWidth - 10, document.internal.pageSize.getHeight() - 6, { align: "right" });
+  }
 
   document.save(`${reportFileStem(companyName, from, to)}.pdf`);
 }
