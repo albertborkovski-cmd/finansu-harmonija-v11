@@ -210,7 +210,7 @@ function exportExcel(rows: TrialBalanceRow[], companyName: string, from: string,
     ["", "", "Debit", "Credit", "Debit", "Credit", "Debit", "Credit"],
     ...rows.map((item) => [
       item.code,
-      `${"   ".repeat(item.level)}${item.name}`,
+      item.name,
       item.openingDebit,
       item.openingCredit,
       item.turnoverDebit,
@@ -268,7 +268,7 @@ function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, t
 
   const pdfRows = [
     ...rows.map((item) => [
-      `${item.code}  ${"   ".repeat(item.level)}${item.name}`,
+      `${item.code}  ${item.name}`,
       formatAmount(item.openingDebit),
       formatAmount(item.openingCredit),
       formatAmount(item.turnoverDebit),
@@ -577,11 +577,10 @@ export default function TrialBalanceReportView({
                     className={`flex flex-shrink-0 items-center overflow-hidden px-3 ${column.key === "account" ? "text-left" : "justify-end tabular-nums"}`}
                   >
                     {column.key === "account" ? (
-                      <span
-                        className="flex min-w-0 items-center gap-2"
-                        style={{ paddingLeft: item.level * 14 }}
-                      >
-                        <span className="flex-shrink-0 text-[#007EA7]">{item.code}</span>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="w-16 flex-shrink-0 truncate text-[#10233A]">
+                          {item.code}
+                        </span>
                         <span className="block min-w-0 truncate">{item.name}</span>
                       </span>
                     ) : (
