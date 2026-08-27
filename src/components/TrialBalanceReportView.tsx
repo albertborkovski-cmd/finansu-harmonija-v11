@@ -560,15 +560,7 @@ export default function TrialBalanceReportView({
             {sortedRows.map((item, index) => (
               <div
                 key={`${item.code}-${item.name}`}
-                className={`flex min-h-10 items-center rounded-lg font-montserrat text-[12px] text-[#10233A] transition-colors hover:bg-[#E7F4F9] ${
-                  item.level === 0
-                    ? "bg-[#E7F4F9] font-semibold"
-                    : item.summary
-                      ? "bg-[#F8FDFF] font-semibold"
-                      : index % 2 === 0
-                        ? "bg-white"
-                        : "bg-[#FCFEFF]"
-                }`}
+                className={`flex min-h-10 items-center rounded-lg font-montserrat text-[12px] font-normal text-[#10233A] transition-colors hover:bg-[#E7F4F9] ${index % 2 === 0 ? "bg-[#F8FDFF]" : "bg-white"}`}
               >
                 {visibleColumns.map((column) => (
                   <div
