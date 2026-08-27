@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
   Download,
@@ -21,6 +21,7 @@ import TablePagination from "./TablePagination";
 import ColumnSortButton, { useMultiColumnSort } from "./ColumnSortButton";
 import { ResizeHandle, useColumnResize } from "./useColumnResize";
 import { HeaderBackButton } from "./SystemNavigation";
+import TrialBalanceReportView from "./TrialBalanceReportView";
 
 type ReportStatus = "Active" | "Pending" | "Processed" | "Inactive";
 
@@ -125,17 +126,17 @@ function initialReports(companyName: string): CompanyReport[] {
     },
     {
       id: "RPT-004",
-      name: "Trial balance",
+      name: "Trial Balance",
       company: companyName,
-      period: "01.01.2025 - 31.12.2025",
-      status: "Inactive",
-      createdAt: "15.12.2025",
+      period: "01.06.2026 - 30.06.2026",
+      status: "Processed",
+      createdAt: "17.06.2026",
       nextRun: "—",
       reportType: "Trial balance",
-      frequency: "Quarterly",
-      format: "XLSX",
+      frequency: "Monthly",
+      format: "PDF",
       recipients: "accounting@company.lt",
-      description: "Quarterly trial balance.",
+      description: "Account balances and turnover for the selected accounting period.",
     },
   ];
 }
@@ -196,6 +197,38 @@ export default function CompanyReportsView({ company }: { company: Company }) {
   const [itemsPerPage, setItemsPerPage] = useState(4);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const { startResize } = useColumnResize(columns, setColumns);
+
+  useEffect(() => {
+    setReports((current) => {
+      const existingIndex = current.findIndex(
+        (report) => report.reportType.toLocaleLowerCase() === "trial balance",
+      );
+      const trialBalance: CompanyReport = {
+        id: existingIndex >= 0 ? current[existingIndex].id : "RPT-004",
+        name: "Trial Balance",
+        company: company.name,
+        period: "01.06.2026 - 30.06.2026",
+        status: "Processed",
+        createdAt: "17.06.2026",
+        nextRun: "—",
+        reportType: "Trial balance",
+        frequency: "Monthly",
+        format: "PDF",
+        recipients: "accounting@company.lt",
+        description: "Account balances and turnover for the selected accounting period.",
+      };
+      if (existingIndex < 0) return [...current, trialBalance];
+      const existing = current[existingIndex];
+      if (
+        existing.name === trialBalance.name &&
+        existing.period === trialBalance.period &&
+        existing.status === trialBalance.status &&
+        existing.createdAt === trialBalance.createdAt &&
+        existing.format === trialBalance.format
+      ) return current;
+      return current.map((report, index) => index === existingIndex ? trialBalance : report);
+    });
+  }, [company.name, setReports]);
 
   const visibleColumns = columns.filter((column) => column.visible);
   const filteredReports = useMemo(() => {
@@ -276,6 +309,14 @@ export default function CompanyReportsView({ company }: { company: Company }) {
   };
 
   if (previewReport) {
+    if (previewReport.reportType.toLocaleLowerCase() === "trial balance") {
+      return (
+        <TrialBalanceReportView
+          companyName={company.name}
+          onBack={() => setPreviewReport(null)}
+        />
+      );
+    }
     return (
       <ReportPreview
         companyName={company.name}
