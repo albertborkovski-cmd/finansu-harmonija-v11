@@ -1,5 +1,8 @@
 import { useMemo, useRef, useState } from "react";
-import { Download } from "lucide-react";
+import { ChevronDown, Download, FileSpreadsheet, FileText } from "lucide-react";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
+import * as XLSX from "xlsx";
 import CompanyBreadcrumb from "./CompanyBreadcrumb";
 import HorizontalTableScrollbar from "./HorizontalTableScrollbar";
 import OcrSearchField from "./OcrSearchField";
@@ -153,40 +156,157 @@ function formatAmount(value: number) {
   }).format(value);
 }
 
-function csvValue(value: string | number) {
-  return `"${String(value).replace(/"/g, '""')}"`;
+function displayDate(value: string) {
+  const [year, month, day] = value.split("-");
+  return year && month && day ? `${day}.${month}.${year}` : value;
 }
 
-function downloadCsv(rows: TrialBalanceRow[], companyName: string) {
-  const header = [
-    "Account code",
-    "Account name",
-    "Opening debit",
-    "Opening credit",
-    "Turnover debit",
-    "Turnover credit",
-    "Closing debit",
-    "Closing credit",
+function reportFileStem(companyName: string, from: string, to: string) {
+  return `${companyName.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}-trial-balance-${from}-${to}`;
+}
+
+function exportExcel(rows: TrialBalanceRow[], companyName: string, from: string, to: string) {
+  const data: Array<Array<string | number>> = [
+    ["Trial Balance", "", "", "", "", "", "", ""],
+    ["Company", companyName],
+    ["Period", `${displayDate(from)} - ${displayDate(to)}`],
+    ["Currency", "EUR"],
+    [],
+    ["Account code", "Account name", "Opening balance", "", "Turnover during period", "", "Closing balance", ""],
+    ["", "", "Debit", "Credit", "Debit", "Credit", "Debit", "Credit"],
+    ...rows.map((item) => [
+      item.code,
+      `${"   ".repeat(item.level)}${item.name}`,
+      item.openingDebit,
+      item.openingCredit,
+      item.turnoverDebit,
+      item.turnoverCredit,
+      item.closingDebit,
+      item.closingCredit,
+    ]),
+    ["", "Total", ...TOTALS],
   ];
-  const body = rows.map((item) => [
-    item.code,
-    item.name,
-    item.openingDebit,
-    item.openingCredit,
-    item.turnoverDebit,
-    item.turnoverCredit,
-    item.closingDebit,
-    item.closingCredit,
-  ]);
-  const content = [header, ...body, ["", "Total", ...TOTALS]]
-    .map((values) => values.map(csvValue).join(","))
-    .join("\n");
-  const url = URL.createObjectURL(new Blob([content], { type: "text/csv;charset=utf-8" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${companyName.toLocaleLowerCase().replace(/\s+/g, "-")}-trial-balance.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
+  const worksheet = XLSX.utils.aoa_to_sheet(data);
+  worksheet["!merges"] = [
+    XLSX.utils.decode_range("A1:H1"),
+    XLSX.utils.decode_range("C6:D6"),
+    XLSX.utils.decode_range("E6:F6"),
+    XLSX.utils.decode_range("G6:H6"),
+  ];
+  worksheet["!cols"] = [
+    { wch: 15 },
+    { wch: 58 },
+    { wch: 17 },
+    { wch: 17 },
+    { wch: 17 },
+    { wch: 17 },
+    { wch: 17 },
+    { wch: 17 },
+  ];
+  worksheet["!freeze"] = { xSplit: 2, ySplit: 7 };
+  for (let rowIndex = 7; rowIndex < data.length; rowIndex += 1) {
+    for (let columnIndex = 2; columnIndex <= 7; columnIndex += 1) {
+      const cell = worksheet[XLSX.utils.encode_cell({ r: rowIndex, c: columnIndex })];
+      if (cell) cell.z = "#,##0.00";
+    }
+  }
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Trial Balance");
+  XLSX.writeFile(workbook, `${reportFileStem(companyName, from, to)}.xlsx`);
+}
+
+function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, to: string) {
+  const document = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const pageWidth = document.internal.pageSize.getWidth();
+
+  document.setFillColor(16, 35, 58);
+  document.rect(0, 0, pageWidth, 22, "F");
+  document.setTextColor(255, 255, 255);
+  document.setFont("helvetica", "bold");
+  document.setFontSize(17);
+  document.text("Trial Balance", 14, 10);
+  document.setFont("helvetica", "normal");
+  document.setFontSize(9);
+  document.text(companyName, 14, 16);
+  document.text(`${displayDate(from)} - ${displayDate(to)} | EUR`, pageWidth - 14, 16, { align: "right" });
+
+  autoTable(document, {
+    startY: 28,
+    margin: { top: 14, left: 10, right: 10, bottom: 14 },
+    showHead: "everyPage",
+    rowPageBreak: "avoid",
+    head: [
+      [
+        { content: "Account code / Name", rowSpan: 2 },
+        { content: "Opening balance", colSpan: 2 },
+        { content: "Turnover during period", colSpan: 2 },
+        { content: "Closing balance", colSpan: 2 },
+      ],
+      ["Debit", "Credit", "Debit", "Credit", "Debit", "Credit"],
+    ],
+    body: rows.map((item) => [
+      `${item.code}  ${"   ".repeat(item.level)}${item.name}`,
+      formatAmount(item.openingDebit),
+      formatAmount(item.openingCredit),
+      formatAmount(item.turnoverDebit),
+      formatAmount(item.turnoverCredit),
+      formatAmount(item.closingDebit),
+      formatAmount(item.closingCredit),
+    ]),
+    foot: [["Total", ...TOTALS.map(formatAmount)]],
+    theme: "grid",
+    styles: {
+      font: "helvetica",
+      fontSize: 7.5,
+      cellPadding: 1.7,
+      lineColor: [229, 237, 249],
+      lineWidth: 0.2,
+      textColor: [16, 35, 58],
+      valign: "middle",
+    },
+    headStyles: {
+      fillColor: [229, 237, 249],
+      textColor: [16, 35, 58],
+      fontStyle: "bold",
+      halign: "center",
+    },
+    footStyles: {
+      fillColor: [16, 35, 58],
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+      halign: "right",
+    },
+    columnStyles: {
+      0: { cellWidth: 92, halign: "left" },
+      1: { halign: "right" },
+      2: { halign: "right" },
+      3: { halign: "right" },
+      4: { halign: "right" },
+      5: { halign: "right" },
+      6: { halign: "right" },
+    },
+    didParseCell: (data) => {
+      if (data.section !== "body") return;
+      const sourceRow = rows[data.row.index];
+      if (!sourceRow) return;
+      if (sourceRow.level === 0) {
+        data.cell.styles.fillColor = [231, 244, 249];
+        data.cell.styles.fontStyle = "bold";
+      } else if (sourceRow.summary) {
+        data.cell.styles.fillColor = [248, 253, 255];
+        data.cell.styles.fontStyle = "bold";
+      }
+    },
+    didDrawPage: () => {
+      const pageNumber = document.getNumberOfPages();
+      document.setFont("helvetica", "normal");
+      document.setFontSize(8);
+      document.setTextColor(114, 136, 163);
+      document.text(`Finansu Harmonija | Page ${pageNumber}`, pageWidth - 10, document.internal.pageSize.getHeight() - 6, { align: "right" });
+    },
+  });
+
+  document.save(`${reportFileStem(companyName, from, to)}.pdf`);
 }
 
 export default function TrialBalanceReportView({
@@ -199,6 +319,7 @@ export default function TrialBalanceReportView({
   const [query, setQuery] = useState("");
   const [from, setFrom] = useState("2026-06-01");
   const [to, setTo] = useState("2026-06-30");
+  const [exportOpen, setExportOpen] = useState(false);
   const tableRef = useRef<HTMLDivElement>(null);
   const visibleRows = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
@@ -214,12 +335,55 @@ export default function TrialBalanceReportView({
         title="Trial Balance"
         leading={<HeaderBackButton onClick={onBack} label="Back to reports" />}
         actions={
-          <PageActionButton
-            icon={<Download size={15} />}
-            onClick={() => downloadCsv(visibleRows, companyName)}
-          >
-            Export
-          </PageActionButton>
+          <div className="relative">
+            <PageActionButton
+              icon={<Download size={15} />}
+              onClick={() => setExportOpen((current) => !current)}
+            >
+              Export
+              <ChevronDown size={14} />
+            </PageActionButton>
+            {exportOpen && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Close export menu"
+                  className="fixed inset-0 z-20 cursor-default"
+                  onClick={() => setExportOpen(false)}
+                />
+                <div className="absolute right-0 top-10 z-30 w-[210px] overflow-hidden rounded-lg border border-[#D3E1EC] bg-white p-1.5 shadow-[0_12px_28px_rgba(16,35,58,0.16)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportExcel(visibleRows, companyName, from, to);
+                      setExportOpen(false);
+                    }}
+                    className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-left font-montserrat text-[13px] font-medium text-[#10233A] hover:bg-[#E7F4F9]"
+                  >
+                    <FileSpreadsheet size={17} className="text-[#007EA7]" />
+                    <span className="flex flex-col">
+                      <span>Excel</span>
+                      <span className="text-[10px] font-normal text-[#7288A3]">.xlsx workbook</span>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exportPdf(visibleRows, companyName, from, to);
+                      setExportOpen(false);
+                    }}
+                    className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-left font-montserrat text-[13px] font-medium text-[#10233A] hover:bg-[#E7F4F9]"
+                  >
+                    <FileText size={17} className="text-[#007EA7]" />
+                    <span className="flex flex-col">
+                      <span>PDF</span>
+                      <span className="text-[10px] font-normal text-[#7288A3]">.pdf document</span>
+                    </span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         }
       />
       <CompanyBreadcrumb companyName={companyName} items={["Reports", "Trial Balance"]} />
