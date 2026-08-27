@@ -4,10 +4,16 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
 import CompanyBreadcrumb from "./CompanyBreadcrumb";
+import ColumnSettingsPanel, { type ColConfig } from "./ColumnSettingsPanel";
+import ColumnSortButton, { useMultiColumnSort } from "./ColumnSortButton";
 import HorizontalTableScrollbar from "./HorizontalTableScrollbar";
 import OcrSearchField from "./OcrSearchField";
 import { PageActionButton, PageHeader } from "./PageHeader";
+import { ColumnSettingsButton } from "./ScopedActionButtons";
+import SystemAddFilters from "./SystemAddFilters";
 import { HeaderBackButton } from "./SystemNavigation";
+import { ResizeHandle, useColumnResize } from "./useColumnResize";
+import { usePersistentState } from "../hooks/usePersistentState";
 
 type TrialBalanceRow = {
   code: string;
@@ -21,6 +27,25 @@ type TrialBalanceRow = {
   closingDebit: number;
   closingCredit: number;
 };
+
+type TrialBalanceColumnKey =
+  | "account"
+  | "openingDebit"
+  | "openingCredit"
+  | "turnoverDebit"
+  | "turnoverCredit"
+  | "closingDebit"
+  | "closingCredit";
+
+const TRIAL_BALANCE_COLUMNS: ColConfig[] = [
+  { key: "account", label: "Account code / Name", width: 390, visible: true },
+  { key: "openingDebit", label: "Opening balance / Debit", width: 168, visible: true },
+  { key: "openingCredit", label: "Opening balance / Credit", width: 168, visible: true },
+  { key: "turnoverDebit", label: "Turnover / Debit", width: 152, visible: true },
+  { key: "turnoverCredit", label: "Turnover / Credit", width: 152, visible: true },
+  { key: "closingDebit", label: "Closing balance / Debit", width: 168, visible: true },
+  { key: "closingCredit", label: "Closing balance / Credit", width: 168, visible: true },
+];
 
 const row = (
   code: string,
@@ -163,6 +188,15 @@ function displayDate(value: string) {
 
 function reportFileStem(companyName: string, from: string, to: string) {
   return `${companyName.toLocaleLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}-trial-balance-${from}-${to}`;
+}
+
+function trialBalanceValue(row: TrialBalanceRow, key: TrialBalanceColumnKey) {
+  return key === "account" ? `${row.code} ${row.name}` : row[key];
+}
+
+function trialBalanceDisplayValue(row: TrialBalanceRow, key: TrialBalanceColumnKey) {
+  const value = trialBalanceValue(row, key);
+  return typeof value === "number" ? formatAmount(value) : value;
 }
 
 function exportExcel(rows: TrialBalanceRow[], companyName: string, from: string, to: string) {
@@ -320,14 +354,62 @@ export default function TrialBalanceReportView({
   const [from, setFrom] = useState("2026-06-01");
   const [to, setTo] = useState("2026-06-30");
   const [exportOpen, setExportOpen] = useState(false);
+  const [filterKeys, setFilterKeys] = useState<string[]>([]);
+  const [filterValues, setFilterValues] = useState<Record<string, string[]>>({});
+  const [showColumns, setShowColumns] = useState(false);
+  const [columns, setColumns] = usePersistentState<ColConfig[]>(
+    `finansu-harmonija:v11:columns:trial-balance:${companyName}`,
+    TRIAL_BALANCE_COLUMNS,
+  );
   const tableRef = useRef<HTMLDivElement>(null);
-  const visibleRows = useMemo(() => {
+  const { startResize } = useColumnResize(columns, setColumns);
+  const visibleColumns = columns.filter((column) => column.visible);
+  const filterColumns = useMemo(
+    () =>
+      TRIAL_BALANCE_COLUMNS.map((column) => ({
+        key: column.key,
+        label: column.label,
+        options: Array.from(
+          new Set(
+            TRIAL_BALANCE_ROWS.map((item) =>
+              trialBalanceDisplayValue(item, column.key as TrialBalanceColumnKey),
+            ),
+          ),
+        ).sort((left, right) =>
+          left.localeCompare(right, undefined, { numeric: true, sensitivity: "base" }),
+        ),
+      })),
+    [],
+  );
+  const filteredRows = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
-    if (!needle) return TRIAL_BALANCE_ROWS;
-    return TRIAL_BALANCE_ROWS.filter((item) =>
-      `${item.code} ${item.name}`.toLocaleLowerCase().includes(needle),
-    );
-  }, [query]);
+    return TRIAL_BALANCE_ROWS.filter((item) => {
+      if (
+        needle &&
+        !TRIAL_BALANCE_COLUMNS.some((column) =>
+          trialBalanceDisplayValue(
+            item,
+            column.key as TrialBalanceColumnKey,
+          )
+            .toLocaleLowerCase()
+            .includes(needle),
+        )
+      ) return false;
+
+      return filterKeys.every((key) => {
+        const selected = filterValues[key] ?? [];
+        const value = trialBalanceDisplayValue(
+          item,
+          key as TrialBalanceColumnKey,
+        );
+        return selected.length === 0 || selected.includes(value);
+      });
+    });
+  }, [filterKeys, filterValues, query]);
+  const { sortedRows, changeSort, directionFor } = useMultiColumnSort<
+    TrialBalanceRow,
+    TrialBalanceColumnKey
+  >(filteredRows, trialBalanceValue);
 
   return (
     <main className="flex min-h-full min-w-0 flex-1 flex-col gap-8 bg-white px-4 py-14 sm:px-8 lg:px-[72px]">
@@ -355,7 +437,7 @@ export default function TrialBalanceReportView({
                   <button
                     type="button"
                     onClick={() => {
-                      exportExcel(visibleRows, companyName, from, to);
+                      exportExcel(sortedRows, companyName, from, to);
                       setExportOpen(false);
                     }}
                     className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-left font-montserrat text-[13px] font-medium text-[#10233A] hover:bg-[#E7F4F9]"
@@ -369,7 +451,7 @@ export default function TrialBalanceReportView({
                   <button
                     type="button"
                     onClick={() => {
-                      exportPdf(visibleRows, companyName, from, to);
+                      exportPdf(sortedRows, companyName, from, to);
                       setExportOpen(false);
                     }}
                     className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-left font-montserrat text-[13px] font-medium text-[#10233A] hover:bg-[#E7F4F9]"
@@ -452,32 +534,63 @@ export default function TrialBalanceReportView({
         ))}
       </section>
 
-      <div className="flex items-center justify-between gap-4">
-        <OcrSearchField value={query} onChange={setQuery} ariaLabel="Search trial balance" />
-        <p className="font-montserrat text-[12px] font-medium text-[#7288A3]">
-          {visibleRows.length} accounts · EUR
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+          <OcrSearchField value={query} onChange={setQuery} ariaLabel="Search trial balance" />
+          <SystemAddFilters
+            persistenceKey={`finansu-harmonija:v11:filters:trial-balance:${companyName}`}
+            columns={filterColumns}
+            activeKeys={filterKeys}
+            values={filterValues}
+            onActiveKeysChange={setFilterKeys}
+            onValuesChange={setFilterValues}
+          />
+        </div>
+        <div className="flex items-center gap-4 rounded bg-white p-1.5">
+          <span className="font-montserrat text-[12px] font-medium text-[#7288A3]">
+            {sortedRows.length} accounts · EUR
+          </span>
+          <ColumnSettingsButton onClick={() => setShowColumns(true)} />
+        </div>
       </div>
 
       <div ref={tableRef} className="min-h-[420px] flex-1 overflow-x-auto scrollbar-hide">
-        <div className="min-w-[1120px] overflow-hidden rounded-xl border border-[#D3E1EC]">
-          <div className="grid grid-cols-[minmax(360px,1fr)_repeat(6,126px)] bg-[#E5EDF9] font-montserrat text-[11px] font-semibold text-[#10233A]">
-            <div className="row-span-2 flex items-center px-4 py-3">Account code / Name</div>
-            <div className="col-span-2 border-l border-[#D3E1EC] px-3 py-2 text-center">Opening balance</div>
-            <div className="col-span-2 border-l border-[#D3E1EC] px-3 py-2 text-center">Turnover during period</div>
-            <div className="col-span-2 border-l border-[#D3E1EC] px-3 py-2 text-center">Closing balance</div>
-            {["Debit", "Credit", "Debit", "Credit", "Debit", "Credit"].map((label, index) => (
-              <div key={`${label}-${index}`} className="border-l border-t border-[#D3E1EC] px-3 py-2 text-right">
-                {label}
+        <div
+          className="min-w-max"
+          style={{ width: visibleColumns.reduce((sum, column) => sum + column.width, 0) }}
+        >
+          <div className="mb-3 flex min-h-6 items-center font-montserrat text-[12px] font-medium text-[#10233A]">
+            {visibleColumns.map((column, visibleIndex) => (
+              <div
+                key={column.key}
+                style={{ width: column.width }}
+                className={`relative flex min-h-6 flex-shrink-0 items-center gap-1 px-3 ${visibleIndex > 0 ? "border-l border-[#D3E1EC]" : ""}`}
+              >
+                <span className="min-w-0 whitespace-normal leading-4">{column.label}</span>
+                <ColumnSortButton
+                  columnLabel={column.label}
+                  direction={directionFor(column.key as TrialBalanceColumnKey)}
+                  onDirectionChange={(direction) =>
+                    changeSort(column.key as TrialBalanceColumnKey, direction)
+                  }
+                />
+                <ResizeHandle
+                  onMouseDown={(event) =>
+                    startResize(
+                      columns.findIndex((item) => item.key === column.key),
+                      event,
+                    )
+                  }
+                />
               </div>
             ))}
           </div>
 
-          <div>
-            {visibleRows.map((item, index) => (
+          <div className="flex flex-col gap-0.5">
+            {sortedRows.map((item, index) => (
               <div
                 key={`${item.code}-${item.name}`}
-                className={`grid min-h-9 grid-cols-[minmax(360px,1fr)_repeat(6,126px)] border-t border-[#E5EDF9] font-montserrat text-[12px] text-[#10233A] transition-colors hover:bg-[#E7F4F9] ${
+                className={`flex min-h-10 items-center rounded-lg font-montserrat text-[12px] text-[#10233A] transition-colors hover:bg-[#E7F4F9] ${
                   item.level === 0
                     ? "bg-[#E7F4F9] font-semibold"
                     : item.summary
@@ -487,45 +600,69 @@ export default function TrialBalanceReportView({
                         : "bg-[#FCFEFF]"
                 }`}
               >
-                <div className="flex min-w-0 items-center gap-2 px-4 py-2" style={{ paddingLeft: 16 + item.level * 14 }}>
-                  <span className="flex-shrink-0 text-[#007EA7]">{item.code}</span>
-                  <span className="min-w-0 leading-4">{item.name}</span>
-                </div>
-                {[
-                  item.openingDebit,
-                  item.openingCredit,
-                  item.turnoverDebit,
-                  item.turnoverCredit,
-                  item.closingDebit,
-                  item.closingCredit,
-                ].map((value, valueIndex) => (
+                {visibleColumns.map((column) => (
                   <div
-                    key={valueIndex}
-                    className="flex items-center justify-end border-l border-[#E5EDF9] px-3 py-2 tabular-nums"
+                    key={column.key}
+                    style={{ width: column.width }}
+                    className={`flex flex-shrink-0 items-center overflow-hidden px-3 ${column.key === "account" ? "text-left" : "justify-end tabular-nums"}`}
                   >
-                    {formatAmount(value)}
+                    {column.key === "account" ? (
+                      <span
+                        className="flex min-w-0 items-center gap-2"
+                        style={{ paddingLeft: item.level * 14 }}
+                      >
+                        <span className="flex-shrink-0 text-[#007EA7]">{item.code}</span>
+                        <span className="block min-w-0 truncate">{item.name}</span>
+                      </span>
+                    ) : (
+                      <span className="block truncate">
+                        {formatAmount(item[column.key as Exclude<TrialBalanceColumnKey, "account">])}
+                      </span>
+                    )}
                   </div>
                 ))}
               </div>
             ))}
-            {visibleRows.length === 0 && (
+            {sortedRows.length === 0 && (
               <div className="flex min-h-[220px] items-center justify-center font-montserrat text-[13px] font-medium text-[#7288A3]">
-                No accounts match this search.
+                No accounts match the selected search and filters.
               </div>
             )}
           </div>
 
-          <div className="grid min-h-11 grid-cols-[minmax(360px,1fr)_repeat(6,126px)] border-t-2 border-[#A1B6C6] bg-[#10233A] font-montserrat text-[12px] font-semibold text-white">
-            <div className="flex items-center px-4 py-2">Total</div>
-            {TOTALS.map((value, index) => (
-              <div key={index} className="flex items-center justify-end border-l border-white/20 px-3 py-2 tabular-nums">
-                {formatAmount(value)}
-              </div>
-            ))}
+          <div className="mt-0.5 flex min-h-11 items-center rounded-lg bg-[#10233A] font-montserrat text-[12px] font-semibold text-white">
+            {visibleColumns.map((column) => {
+              const totalIndex = TRIAL_BALANCE_COLUMNS.findIndex(
+                (item) => item.key === column.key,
+              ) - 1;
+              return (
+                <div
+                  key={column.key}
+                  style={{ width: column.width }}
+                  className={`flex flex-shrink-0 items-center overflow-hidden px-3 ${column.key === "account" ? "text-left" : "justify-end border-l border-white/20 tabular-nums"}`}
+                >
+                  {column.key === "account"
+                    ? "Total"
+                    : formatAmount(TOTALS[totalIndex])}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
       <HorizontalTableScrollbar scrollRef={tableRef} />
+
+      {showColumns && (
+        <ColumnSettingsPanel
+          columns={columns}
+          defaultColumns={TRIAL_BALANCE_COLUMNS}
+          onSave={(next) => {
+            setColumns(next);
+            setShowColumns(false);
+          }}
+          onClose={() => setShowColumns(false)}
+        />
+      )}
     </main>
   );
 }
