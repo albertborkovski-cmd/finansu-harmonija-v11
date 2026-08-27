@@ -95,7 +95,6 @@ export const ROLE_ACCESS_TREE: RoleAccessNode[] = [
       {
         id: 'ocr-admin', label: 'Administration', module: 'ocr', children: [
           { id: 'ocr-admin-human-task-types', label: 'OCR Validation Settings', module: 'ocr' },
-          { id: 'ocr-admin-document-types', label: 'Document Types', module: 'ocr' },
           { id: 'ocr-admin-activity', label: 'Activity Log', module: 'ocr' },
         ],
       },

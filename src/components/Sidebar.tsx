@@ -114,7 +114,6 @@ const allDocumentsSubItems: SubMenuItem[] = [
 
 const adminSubItems: SubMenuItem[] = [
   { id: "ocr-admin-human-task-types", label: "OCR Validation Settings" },
-  { id: "ocr-admin-document-types", label: "Document Types" },
   { id: "ocr-admin-activity", label: "Activity Log" },
 ];
 

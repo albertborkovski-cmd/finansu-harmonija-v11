@@ -64,7 +64,7 @@ const MENU_FALLBACK_ORDER = [
   "settings-analytics", "info", "ocr-all-documents-processed",
   "ocr-all-documents-uploaded", "ocr-workspace",
   "ocr-ml", "ocr-review-approve-documents", "ocr-review-analytics", "ocr-admin-human-task-types",
-  "ocr-admin-document-types", "ocr-admin-activity",
+  "ocr-admin-activity",
 ];
 
 function firstAccessibleMenu(session: AppSession) {
@@ -247,7 +247,6 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
             "ocr-review-approve-documents",
             "ocr-review-analytics",
             "ocr-admin-human-task-types",
-            "ocr-admin-document-types",
             "ocr-admin-activity",
           ].find((candidate) => canViewMenu(session, candidate)) ?? "profile"
         : menu;
@@ -579,7 +578,6 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
     const administrationSections: Record<string, AdministrationSection> = {
       "ocr-admin": "human-task-types",
       "ocr-admin-human-task-types": "human-task-types",
-      "ocr-admin-document-types": "document-types",
       "ocr-admin-activity": "activity",
     };
     if (administrationSections[activeMenu])

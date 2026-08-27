@@ -26,7 +26,6 @@ import OcrFieldValidationSettings from "./OcrFieldValidationSettings";
 
 export type AdministrationSection =
   | "human-task-types"
-  | "document-types"
   | "users"
   | "notifications"
   | "monitoring"
@@ -58,50 +57,6 @@ const TABLES: Partial<Record<AdministrationSection, TableConfig>> = {
     ],
     createFields: ["name", "description", "version"],
     rows: [],
-  },
-  "document-types": {
-    title: "Document Types",
-    singular: "document type",
-    columns: [
-      { key: "name", label: "Name", width: 260 },
-      { key: "humanTaskType", label: "Human Task Type", width: 290 },
-      { key: "description", label: "Description", width: 360 },
-      { key: "createdBy", label: "Created by", width: 190 },
-      { key: "creationDate", label: "Creation date", width: 180 },
-    ],
-    createFields: ["name", "humanTaskType", "description"],
-    rows: [
-      {
-        id: "dt-1",
-        name: "[DEMOAP-3] Invoice",
-        humanTaskType: "Information Extraction Task",
-        description: "Represents invoice document.",
-        createdBy: "RPA platform",
-        creationDate: "25.02.2025 09:53",
-        updatedBy: "Administrator",
-        lastUpdate: "04.08.2026 15:24",
-      },
-      {
-        id: "dt-2",
-        name: "[DEMOAP-5] Customer Request Message",
-        humanTaskType: "HTML Information Extraction Task",
-        description: "Customer request email with attachments.",
-        createdBy: "RPA platform",
-        creationDate: "25.02.2025 09:54",
-        updatedBy: "RPA platform",
-        lastUpdate: "30.07.2026 10:18",
-      },
-      {
-        id: "dt-3",
-        name: "IDP Sample Document Classification",
-        humanTaskType: "Classification Task",
-        description: "Document classification sample.",
-        createdBy: "RPA platform",
-        creationDate: "25.02.2025 09:24",
-        updatedBy: "Administrator",
-        lastUpdate: "28.07.2026 13:41",
-      },
-    ],
   },
   users: {
     title: "User Management",
