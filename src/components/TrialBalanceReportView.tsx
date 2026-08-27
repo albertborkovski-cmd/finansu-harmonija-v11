@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { ChevronDown, Download, FileSpreadsheet, FileText } from "lucide-react";
+import { ChevronDown, Download, X } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import * as XLSX from "xlsx";
@@ -36,6 +36,8 @@ type TrialBalanceColumnKey =
   | "turnoverCredit"
   | "closingDebit"
   | "closingCredit";
+
+type ExportFormat = "PDF" | "CSV" | "Excel";
 
 const TRIAL_BALANCE_COLUMNS: ColConfig[] = [
   { key: "account", label: "Account code / Name", width: 390, visible: true },
@@ -249,6 +251,32 @@ function exportExcel(rows: TrialBalanceRow[], companyName: string, from: string,
   XLSX.writeFile(workbook, `${reportFileStem(companyName, from, to)}.xlsx`);
 }
 
+function exportCsv(rows: TrialBalanceRow[], companyName: string, from: string, to: string) {
+  const escapeCell = (value: string | number) =>
+    `"${String(value).replace(/"/g, '""')}"`;
+  const csvRows: Array<Array<string | number>> = [
+    ["Account code", "Account name", "Opening debit", "Opening credit", "Turnover debit", "Turnover credit", "Closing debit", "Closing credit"],
+    ...rows.map((item) => [
+      item.code,
+      item.name,
+      item.openingDebit,
+      item.openingCredit,
+      item.turnoverDebit,
+      item.turnoverCredit,
+      item.closingDebit,
+      item.closingCredit,
+    ]),
+    ["", "Total", ...TOTALS],
+  ];
+  const csv = csvRows.map((csvRow) => csvRow.map(escapeCell).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${reportFileStem(companyName, from, to)}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function exportPdf(rows: TrialBalanceRow[], companyName: string, from: string, to: string) {
   const document = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageWidth = document.internal.pageSize.getWidth();
@@ -362,6 +390,8 @@ export default function TrialBalanceReportView({
   const [from, setFrom] = useState("2026-06-01");
   const [to, setTo] = useState("2026-06-30");
   const [exportOpen, setExportOpen] = useState(false);
+  const [exportFormatOpen, setExportFormatOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>("PDF");
   const [filterKeys, setFilterKeys] = useState<string[]>([]);
   const [filterValues, setFilterValues] = useState<Record<string, string[]>>({});
   const [showColumns, setShowColumns] = useState(false);
@@ -425,52 +455,125 @@ export default function TrialBalanceReportView({
         title="Trial Balance"
         leading={<HeaderBackButton onClick={onBack} label="Back to reports" />}
         actions={
-          <div className="relative">
+          <div>
             <PageActionButton
               icon={<Download size={15} />}
-              onClick={() => setExportOpen((current) => !current)}
+              onClick={() => setExportOpen(true)}
             >
               Export
-              <ChevronDown size={14} />
             </PageActionButton>
             {exportOpen && (
               <>
                 <button
                   type="button"
-                  aria-label="Close export menu"
-                  className="fixed inset-0 z-20 cursor-default"
-                  onClick={() => setExportOpen(false)}
+                  aria-label="Close export panel"
+                  className="fixed inset-0 z-40 cursor-default bg-transparent"
+                  onClick={() => {
+                    setExportOpen(false);
+                    setExportFormatOpen(false);
+                  }}
                 />
-                <div className="absolute right-0 top-10 z-30 w-[210px] overflow-hidden rounded-lg border border-[#D3E1EC] bg-white p-1.5 shadow-[0_12px_28px_rgba(16,35,58,0.16)]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportExcel(sortedRows, companyName, from, to);
-                      setExportOpen(false);
-                    }}
-                    className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-left font-montserrat text-[13px] font-medium text-[#10233A] hover:bg-[#E7F4F9]"
-                  >
-                    <FileSpreadsheet size={17} className="text-[#007EA7]" />
-                    <span className="flex flex-col">
-                      <span>Excel</span>
-                      <span className="text-[10px] font-normal text-[#7288A3]">.xlsx workbook</span>
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      exportPdf(sortedRows, companyName, from, to);
-                      setExportOpen(false);
-                    }}
-                    className="flex h-10 w-full items-center gap-3 rounded-md px-3 text-left font-montserrat text-[13px] font-medium text-[#10233A] hover:bg-[#E7F4F9]"
-                  >
-                    <FileText size={17} className="text-[#007EA7]" />
-                    <span className="flex flex-col">
-                      <span>PDF</span>
-                      <span className="text-[10px] font-normal text-[#7288A3]">.pdf document</span>
-                    </span>
-                  </button>
-                </div>
+                <aside className="fixed inset-y-0 right-0 z-50 flex w-[340px] flex-col overflow-y-auto bg-white px-6 pb-8 pt-6 shadow-[-2px_0_0_#E5EDF9]">
+                  <div className="flex h-8 w-full items-center justify-between gap-2">
+                    <h2 className="font-montserrat text-[22px] font-semibold leading-8 text-[#10233A]">
+                      Export
+                    </h2>
+                    <button
+                      type="button"
+                      aria-label="Close export panel"
+                      onClick={() => {
+                        setExportOpen(false);
+                        setExportFormatOpen(false);
+                      }}
+                      className="flex h-8 w-6 items-center justify-center text-[#7288A3] hover:text-[#10233A]"
+                    >
+                      <X size={24} />
+                    </button>
+                  </div>
+
+                  <div className="mt-6 rounded-lg bg-[#F2F5F9] p-3 font-montserrat text-[12px] leading-[18px] text-[#10233A]">
+                    {[
+                      ["Period", `${displayDate(from)} — ${displayDate(to)}`],
+                      ["Company", companyName],
+                      ["Report", "Trial Balance"],
+                      ["Currency", "EUR"],
+                      ["Records to export", String(sortedRows.length)],
+                    ].map(([label, value]) => (
+                      <div key={label} className="mb-2 last:mb-0">
+                        <div className="font-semibold">{label}</div>
+                        <div className="font-normal">{value}</div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="relative mt-6">
+                    <label className="mb-2 block font-montserrat text-[14px] font-semibold leading-5 text-[#10233A]">
+                      Format
+                    </label>
+                    <button
+                      type="button"
+                      aria-haspopup="listbox"
+                      aria-expanded={exportFormatOpen}
+                      onClick={() => setExportFormatOpen((current) => !current)}
+                      className="flex h-[42px] w-full items-center justify-between rounded-lg border border-[#D3E1EC] bg-white px-[14px] font-montserrat text-[14px] font-medium text-[#10233A] outline-none hover:border-[#A1B6C6] focus:border-[#007EA7]"
+                    >
+                      {exportFormat}
+                      <ChevronDown
+                        size={16}
+                        className={`text-[#7288A3] transition-transform ${exportFormatOpen ? "rotate-180" : ""}`}
+                      />
+                    </button>
+                    {exportFormatOpen && (
+                      <div
+                        role="listbox"
+                        aria-label="Export format"
+                        className="absolute left-0 right-0 top-[72px] z-10 overflow-hidden rounded-lg border border-[#D3E1EC] bg-white p-1 shadow-[0_8px_20px_rgba(16,35,58,0.14)]"
+                      >
+                        {(["PDF", "CSV", "Excel"] as ExportFormat[]).map((format) => (
+                          <button
+                            key={format}
+                            type="button"
+                            role="option"
+                            aria-selected={exportFormat === format}
+                            onClick={() => {
+                              setExportFormat(format);
+                              setExportFormatOpen(false);
+                            }}
+                            className={`flex h-10 w-full items-center rounded-md px-3 text-left font-montserrat text-[14px] font-medium text-[#10233A] ${exportFormat === format ? "bg-[#E7F4F9]" : "hover:bg-[#F2F5F9]"}`}
+                          >
+                            {format}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mt-auto flex flex-col gap-4 pt-8">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (exportFormat === "PDF") exportPdf(sortedRows, companyName, from, to);
+                        if (exportFormat === "CSV") exportCsv(sortedRows, companyName, from, to);
+                        if (exportFormat === "Excel") exportExcel(sortedRows, companyName, from, to);
+                        setExportOpen(false);
+                        setExportFormatOpen(false);
+                      }}
+                      className="flex h-[42px] w-full items-center justify-center rounded-lg bg-[#007EA7] px-4 font-montserrat text-[16px] font-semibold leading-6 text-white hover:bg-[#006F93]"
+                    >
+                      Export
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportOpen(false);
+                        setExportFormatOpen(false);
+                      }}
+                      className="flex h-[42px] w-full items-center justify-center rounded-lg border-2 border-[#D3E1EC] bg-white px-4 font-montserrat text-[16px] font-semibold leading-6 text-[#7288A3] hover:border-[#A1B6C6]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </aside>
               </>
             )}
           </div>
