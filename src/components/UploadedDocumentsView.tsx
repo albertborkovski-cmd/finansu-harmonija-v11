@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, FileText, Plus, Search } from 'lucide-react';
 import { PageHeader } from './PageHeader';
 import ColumnSortButton, { useMultiColumnSort } from './ColumnSortButton';
 import type { ColConfig } from './ColumnSettingsPanel';
+import HorizontalTableScrollbar from './HorizontalTableScrollbar';
 import OcrSearchField from './OcrSearchField';
 import { ResizeHandle, useColumnResize } from './useColumnResize';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
@@ -122,6 +123,7 @@ export default function UploadedDocumentsView({
   const [page, setPage] = useState(1);
   const [columns, setColumns] = useState<ColConfig[]>(() => UPLOADED_DOCUMENT_COLUMNS.map((column) => ({ ...column })));
   const { startResize } = useColumnResize(columns, setColumns);
+  const tableScrollRef = useRef<HTMLDivElement>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -192,16 +194,6 @@ export default function UploadedDocumentsView({
     return !query || `${organization.name} ${organization.company_code || ''}`.toLowerCase().includes(query);
   });
 
-  const clearFilters = () => {
-    setDateFilter('30');
-    setDocumentFilter('');
-    setOrganizationFilter('');
-    setStatusFilter('');
-    setSourceTypeFilter('');
-    setSourceValueFilter('');
-    setActiveGroup('All');
-  };
-
   const assignOrganization = async (organization: Company) => {
     if (!selectedDocument) return;
     await supabase.from('documents').upsert(
@@ -251,7 +243,15 @@ export default function UploadedDocumentsView({
     >
       <PageHeader title="Uploaded documents" />
 
-      <div className="flex min-h-7 flex-wrap items-center justify-between gap-4">
+      <div className="flex min-h-7 flex-wrap items-center gap-2">
+        <OcrSearchField
+          value={documentFilter}
+          onChange={(value) => {
+            setDocumentFilter(value);
+            setPage(1);
+          }}
+          ariaLabel="Search uploaded documents"
+        />
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Uploaded document groups">
             {(['All', 'Processing', 'Needs attention', 'Processed'] as StatusGroup[]).map((group) => (
@@ -276,19 +276,7 @@ export default function UploadedDocumentsView({
             <Plus size={15} />
             Add filters
           </button>
-          <button type="button" onClick={clearFilters} className="h-7 font-montserrat text-[12px] font-medium leading-[18px] text-[#007EA7]">
-            Clear filters
-          </button>
         </div>
-        <OcrSearchField
-          value={documentFilter}
-          onChange={(value) => {
-            setDocumentFilter(value);
-            setPage(1);
-          }}
-          ariaLabel="Search uploaded documents"
-          className="!order-none"
-        />
       </div>
 
       {showFilters && (
@@ -332,7 +320,7 @@ export default function UploadedDocumentsView({
       {notice && <div className="rounded-lg bg-[#EAF8F3] px-4 py-2 font-montserrat text-[12px] font-medium text-[#008A6A]">{notice}</div>}
 
       <section className="min-w-0 bg-white">
-        <div className="overflow-x-auto">
+        <div ref={tableScrollRef} className="overflow-x-auto">
           <div style={{ minWidth: `${columns.reduce((sum, column) => sum + column.width + 12, 0) + 24}px` }}>
             <div className="mb-4 flex h-5 flex-row items-center gap-3 pl-3">
               {columns.map((column, index) => (
@@ -435,6 +423,7 @@ export default function UploadedDocumentsView({
           })}
           </div>
         </div>
+        <HorizontalTableScrollbar scrollRef={tableScrollRef} />
         <footer className="flex min-h-14 items-center justify-end gap-4 border-t border-[#D3E1EC] px-5">
           <span className="font-montserrat text-[12px] font-medium text-[#7288A3]">{pageStart}–{pageEnd} of {filteredDocuments.length}</span>
           <button type="button" aria-label="Previous page" disabled={safePage <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D3E1EC] text-[#7288A3] disabled:opacity-35"><ArrowLeft size={15} /></button>
