@@ -156,6 +156,7 @@ export default function UploadedDocumentsView({
   const [openFilter, setOpenFilter] = useState<UploadedFilterKey | null>(null);
   const [visibleFilterKeys, setVisibleFilterKeys] = useState<UploadedFilterKey[]>([]);
   const [pendingFilterKeys, setPendingFilterKeys] = useState<UploadedFilterKey[]>([]);
+  const [selectedFilterKeys, setSelectedFilterKeys] = useState<UploadedFilterKey[]>([]);
   const [dateFilter, setDateFilter] = useState('30');
   const [documentFilter, setDocumentFilter] = useState('');
   const [organizationFilter, setOrganizationFilter] = useState('');
@@ -342,6 +343,7 @@ export default function UploadedDocumentsView({
     if (key === 'status') setStatusFilter('');
     if (key === 'sourceType') setSourceTypeFilter('');
     if (key === 'sourceValue') setSourceValueFilter('');
+    setSelectedFilterKeys((current) => current.filter((filterKey) => filterKey !== key));
     setPage(1);
   };
 
@@ -359,6 +361,7 @@ export default function UploadedDocumentsView({
     if (key === 'status') setStatusFilter(value);
     if (key === 'sourceType') setSourceTypeFilter(value);
     if (key === 'sourceValue') setSourceValueFilter(value);
+    setSelectedFilterKeys((current) => current.includes(key) ? current : [...current, key]);
     setPage(1);
   };
 
@@ -412,6 +415,7 @@ export default function UploadedDocumentsView({
             const filter = UPLOADED_FILTERS.find((item) => item.key === key);
             if (!filter) return null;
             const value = currentFilterValue(key);
+            const hasSelection = selectedFilterKeys.includes(key);
             const displayValue = filterOptions[key].find((option) => option.value === value)?.label || 'All';
             const isOpen = openFilter === key;
             return (
@@ -427,9 +431,9 @@ export default function UploadedDocumentsView({
                   className="flex h-7 max-w-[240px] items-center gap-1 rounded bg-[#E5EDF9] px-2 py-[5px] font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3] hover:bg-[#DCE7F6]"
                 >
                   <span className="truncate whitespace-nowrap">
-                    {filter.label}: <span className="text-[#10233A]">{displayValue}</span>
+                    {filter.label}{hasSelection && <>: <span className="text-[#10233A]">{displayValue}</span></>}
                   </span>
-                  {value && key !== 'uploaded' ? (
+                  {hasSelection ? (
                     <X
                       size={15}
                       className="flex-shrink-0"
@@ -447,7 +451,7 @@ export default function UploadedDocumentsView({
                   <div className="absolute left-0 top-[32px] z-40 min-w-[220px] overflow-hidden rounded-lg border border-[#D3E1EC] bg-white py-1 shadow-[0_8px_24px_rgba(16,35,58,0.14)]">
                     <div className="max-h-[240px] overflow-y-auto">
                       {filterOptions[key].map((option) => {
-                        const checked = value === option.value;
+                        const checked = hasSelection && value === option.value;
                         return (
                           <button
                             key={`${key}-${option.value}`}
