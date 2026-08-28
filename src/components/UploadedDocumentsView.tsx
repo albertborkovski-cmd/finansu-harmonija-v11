@@ -701,7 +701,7 @@ export default function UploadedDocumentsView({
           })}
           </div>
         </div>
-        <HorizontalTableScrollbar scrollRef={tableScrollRef} />
+        <HorizontalTableScrollbar scrollRef={tableScrollRef} className="uploaded-documents-scrollbar" />
         <div className="flex flex-shrink-0 flex-row flex-wrap items-center justify-between gap-4">
           <TablePagination
             currentPage={safePage}

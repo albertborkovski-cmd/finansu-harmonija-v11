@@ -638,6 +638,13 @@ body * {
   z-index: 1;
 }
 
+/* Uploaded documents can extend behind the fixed table footer. Keep that
+ * safety area opaque to pointer input so hidden rows cannot be activated
+ * through the scrollbar and pagination zone. */
+.uploaded-documents-scrollbar.shared-table-scrollbar--fixed::before {
+  pointer-events: auto;
+}
+
 [data-app-main]:has(.shared-table-scrollbar--fixed) {
   padding-bottom: 148px;
 }
