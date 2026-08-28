@@ -18,6 +18,7 @@ import { matchesTextSearch } from "../utils/textSearch";
 import { usePersistentState } from "../hooks/usePersistentState";
 import SystemAddFilters from "./SystemAddFilters";
 import { PageHeader } from "./PageHeader";
+import { SystemBreadcrumb } from "./SystemNavigation";
 
 interface ActionRow {
   id: string;
@@ -153,6 +154,7 @@ export default function HelpFaqView() {
     >
       {/* Header */}
       <PageHeader title="Help/FAQ" />
+      <SystemBreadcrumb items={["Help", "FAQ"]} />
 
       {/* Content */}
       <div className="flex flex-col gap-6 flex-1">

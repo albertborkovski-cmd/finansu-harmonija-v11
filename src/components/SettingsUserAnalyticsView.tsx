@@ -10,6 +10,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { PageHeader } from "./PageHeader";
+import { SystemBreadcrumb } from "./SystemNavigation";
 import OcrSearchField from "./OcrSearchField";
 import RefreshAllButton from "./RefreshAllButton";
 import HorizontalTableScrollbar from "./HorizontalTableScrollbar";
@@ -572,6 +573,7 @@ export default function SettingsUserAnalyticsView() {
       }}
     >
       <PageHeader title="User workflow analytics" />
+      <SystemBreadcrumb items={["Settings", "User workflow analytics"]} />
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard
           icon={<Building2 size={18} />}

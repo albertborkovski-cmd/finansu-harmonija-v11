@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, Check, ChevronDown, FileText, Plus, Search, X } from 'lucide-react';
 import { PageHeader } from './PageHeader';
+import { SystemBreadcrumb } from './SystemNavigation';
 import ColumnSortButton, { useMultiColumnSort } from './ColumnSortButton';
 import type { ColConfig } from './ColumnSettingsPanel';
 import HorizontalTableScrollbar from './HorizontalTableScrollbar';
@@ -453,6 +454,7 @@ export default function UploadedDocumentsView({
       className="relative flex min-h-full min-w-0 flex-col gap-8 bg-white px-4 py-14 sm:px-8 lg:px-[72px]"
     >
       <PageHeader title="Uploaded documents" />
+      <SystemBreadcrumb items={["Uploaded documents"]} />
 
       <div className="flex min-h-7 flex-wrap items-center gap-2">
         <OcrSearchField

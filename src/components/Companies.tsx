@@ -25,6 +25,7 @@ import TablePagination from "./TablePagination";
 import { CancelButton, ColumnSettingsButton, SaveButton } from "./ScopedActionButtons";
 import ColumnSortButton, { useMultiColumnSort } from "./ColumnSortButton";
 import { PageActionButton, PageHeader } from "./PageHeader";
+import { SystemBreadcrumb } from "./SystemNavigation";
 import CreateableEmptyState from "./CreateableEmptyState";
 import ImportButton from "./ImportButton";
 import OcrSearchField from "./OcrSearchField";
@@ -1627,25 +1628,7 @@ export default function Companies({
         }
       />
 
-      {breadcrumbs && breadcrumbs.length > 0 && (
-        <nav
-          aria-label="Breadcrumb"
-          className="flex items-center gap-2 font-montserrat text-[12px] font-medium text-[#7288A3]"
-        >
-          {breadcrumbs.map((item, index) => (
-            <span key={`${item}-${index}`} className="contents">
-              {index > 0 && <span className="text-[#A1B6C6]">/</span>}
-              <span
-                className={
-                  index === breadcrumbs.length - 1 ? "text-[#A1B6C6]" : ""
-                }
-              >
-                {item}
-              </span>
-            </span>
-          ))}
-        </nav>
-      )}
+      <SystemBreadcrumb items={breadcrumbs?.length ? breadcrumbs : [title]} />
 
       {/* Content */}
       <div className="flex min-h-0 flex-1 flex-col gap-6">
@@ -2141,28 +2124,37 @@ export default function Companies({
             aria-label={`Create new ${entityLabel}`}
           >
             {entityLabel === "counterparty" ? (
-              <PageHeader
-                title={editingCounterpartyId ? "Edit counterparty" : "Create counterparty"}
-                className="max-w-[1440px]"
-                leading={
-                  <button
-                    type="button"
-                    aria-label="Back to counterparties"
-                    onClick={() => {
-                      setCounterpartySection("general");
-                      setEditingCounterpartyId(null);
-                      setCounterpartyGlTemplate("");
-                      setCounterpartyGlAccounts([]);
-                      setCounterpartyGlRole("Buyer");
-                      setCounterpartyGlSettings(mergeCounterpartyGlSettings());
-                      setCreateOpen(false);
-                    }}
-                    className="flex h-9 w-9 items-center justify-center rounded-md text-[#7288A3] hover:bg-[#F0F7FA] hover:text-[#007EA7]"
-                  >
-                    <ArrowLeft size={20} />
-                  </button>
-                }
-              />
+              <>
+                <PageHeader
+                  title={editingCounterpartyId ? "Edit counterparty" : "Create counterparty"}
+                  className="max-w-[1440px]"
+                  leading={
+                    <button
+                      type="button"
+                      aria-label="Back to counterparties"
+                      onClick={() => {
+                        setCounterpartySection("general");
+                        setEditingCounterpartyId(null);
+                        setCounterpartyGlTemplate("");
+                        setCounterpartyGlAccounts([]);
+                        setCounterpartyGlRole("Buyer");
+                        setCounterpartyGlSettings(mergeCounterpartyGlSettings());
+                        setCreateOpen(false);
+                      }}
+                      className="flex h-9 w-9 items-center justify-center rounded-md text-[#7288A3] hover:bg-[#F0F7FA] hover:text-[#007EA7]"
+                    >
+                      <ArrowLeft size={20} />
+                    </button>
+                  }
+                />
+                <SystemBreadcrumb
+                  items={[
+                    "Settings",
+                    "Counterparties",
+                    editingCounterpartyId ? "Edit counterparty" : "Create counterparty",
+                  ]}
+                />
+              </>
             ) : (
               <div className="flex items-center justify-between">
                 <h2 className="font-montserrat text-[22px] font-semibold leading-8 text-[#10233A]">

@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, FileText, MessageSquare, Search, Send } from 'lucide-react';
 import { PageHeader } from './PageHeader';
+import { SystemBreadcrumb } from './SystemNavigation';
 import {
   invoiceChatPersistenceKey,
   loadChatConversations,
@@ -184,6 +185,7 @@ export default function ChatsView({
       className="relative flex h-screen min-h-0 flex-col gap-8 overflow-hidden bg-white px-4 py-14 font-montserrat sm:px-8 lg:px-[72px]"
     >
       <PageHeader title="Chats" />
+      <SystemBreadcrumb items={["Chats"]} />
 
       <div className="grid min-h-0 flex-1 grid-cols-[330px_minmax(0,1fr)] overflow-hidden rounded-xl border border-[#D3E1EC] bg-white">
         <aside className="flex min-h-0 flex-col border-r border-[#E5EDF9] bg-[#FCFDFE]">

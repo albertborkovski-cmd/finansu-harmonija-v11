@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { RefreshCw, ChevronDown, X, Check, Pencil, Trash2 } from "lucide-react";
 import ColumnSettingsPanel, { type ColConfig } from "./ColumnSettingsPanel";
 import { PageActionButton, PageHeader } from "./PageHeader";
+import { SystemBreadcrumb } from "./SystemNavigation";
 import HorizontalTableScrollbar from "./HorizontalTableScrollbar";
 import TablePagination from "./TablePagination";
 import OcrSearchField from "./OcrSearchField";
@@ -354,6 +355,7 @@ export default function NotificationsView() {
           </PageActionButton>
         }
       />
+      <SystemBreadcrumb items={["Notifications"]} />
 
       {/* Tabs */}
       <div className="flex flex-row border-b border-[#E5EDF9] flex-shrink-0">

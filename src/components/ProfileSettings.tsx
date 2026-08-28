@@ -31,6 +31,7 @@ import {
   type LinkedOrganization,
   type SettingsAudience,
 } from '../lib/linkedSettingsData';
+import { SystemBreadcrumb } from './SystemNavigation';
 
 interface ProfileSettingsProps {
   user: {
@@ -820,6 +821,7 @@ export default function ProfileSettings({ user, onProfileSaved, onOpenCompanies 
           Profile settings
         </h1>
       </div>
+      <SystemBreadcrumb items={["Profile settings"]} />
 
       <div
         role="tablist"

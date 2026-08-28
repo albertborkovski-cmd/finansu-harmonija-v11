@@ -5,6 +5,7 @@ import { usePersistentState } from '../hooks/usePersistentState';
 import type { AccessMap } from '../lib/accessControl';
 import { PageHeader } from './PageHeader';
 import CompanyBreadcrumb from './CompanyBreadcrumb';
+import { SystemBreadcrumb } from './SystemNavigation';
 
 type OcrAdditionalInformation = {
   departmentCode: string;
@@ -747,9 +748,11 @@ export default function DashboardView({
   return (
     <div className="dashboard-view relative flex min-h-full min-w-0 flex-col gap-8 bg-white px-4 py-14 sm:px-8 lg:px-[72px]">
       <PageHeader title="Dashboard" />
-      {!allCompanies && clientName && (
+      {allCompanies ? (
+        <SystemBreadcrumb items={["Dashboard"]} />
+      ) : clientName ? (
         <CompanyBreadcrumb companyName={clientName} items={["Dashboard"]} />
-      )}
+      ) : null}
 
       <div className="flex flex-col gap-6">
         {/* Alert card */}
