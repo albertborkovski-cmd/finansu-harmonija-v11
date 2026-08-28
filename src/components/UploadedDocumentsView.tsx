@@ -464,7 +464,7 @@ export default function UploadedDocumentsView({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') setSelectedDocument(isSelected ? null : document);
                 }}
-                className={`flex min-h-9 w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
+                className={`flex min-h-14 w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
               >
                 <div className="flex min-w-0 flex-1 flex-row items-center gap-3 py-[9px]">
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[0].width }}>
@@ -485,6 +485,9 @@ export default function UploadedDocumentsView({
                   >
                     {document.file_case || document.number || document.id}
                   </a>
+                  <span className="mt-1 block max-w-full truncate font-montserrat text-[11px] font-normal leading-[16px] text-[#7288A3]" title={sourceValue(document)}>
+                    {sourceValue(document)}
+                  </span>
                 </div>
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[1].width }}>
                   {organizationName ? (
