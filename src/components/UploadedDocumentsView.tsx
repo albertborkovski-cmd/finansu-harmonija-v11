@@ -219,7 +219,10 @@ export default function UploadedDocumentsView({
     : undefined;
 
   return (
-    <div className="flex min-h-full min-w-0 flex-col gap-6 bg-white px-8 py-14">
+    <div
+      className="flex min-h-full min-w-0 flex-col gap-6 bg-white py-14"
+      style={{ paddingLeft: 'clamp(20px, 2vw, 32px)', paddingRight: 'clamp(20px, 2vw, 32px)' }}
+    >
       <PageHeader title="Uploaded documents" />
 
       <div className="flex flex-wrap items-center justify-between gap-4">

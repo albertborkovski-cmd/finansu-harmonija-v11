@@ -745,7 +745,7 @@ export default function DashboardView({
   const pendingAmount = statusAmount('Pending', 'Submitted', 'Draft');
   const overdueAmount = statusAmount('Overdue');
   return (
-    <div className="dashboard-view flex min-h-full min-w-0 flex-col gap-8 bg-white py-14" style={{ paddingLeft: 'clamp(20px, 2vw, 32px)', paddingRight: 'clamp(20px, 2vw, 32px)' }}>
+    <div className="dashboard-view flex min-h-full min-w-0 flex-col gap-6 bg-white py-14" style={{ paddingLeft: 'clamp(20px, 2vw, 32px)', paddingRight: 'clamp(20px, 2vw, 32px)' }}>
       <PageHeader title="Dashboard" />
       {!allCompanies && clientName && (
         <CompanyBreadcrumb companyName={clientName} items={["Dashboard"]} />

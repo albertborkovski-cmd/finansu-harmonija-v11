@@ -180,7 +180,10 @@ export default function ChatsView({
   };
 
   return (
-    <section className="flex h-screen min-h-0 flex-col overflow-hidden bg-white font-montserrat px-6 py-8 lg:px-[56px] lg:py-10">
+    <section
+      className="flex h-screen min-h-0 flex-col overflow-hidden bg-white py-14 font-montserrat"
+      style={{ paddingLeft: 'clamp(20px, 2vw, 32px)', paddingRight: 'clamp(20px, 2vw, 32px)' }}
+    >
       <PageHeader title="Chats" />
 
       <div className="mt-6 grid min-h-0 flex-1 grid-cols-[330px_minmax(0,1fr)] overflow-hidden rounded-xl border border-[#D3E1EC] bg-white">
