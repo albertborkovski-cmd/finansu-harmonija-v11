@@ -640,6 +640,9 @@ export default function UploadedDocumentsView({
                 </div>
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[2].width }}>
                   <span className={`inline-flex rounded-full px-2 py-0.5 font-montserrat text-[12px] font-normal leading-[18px] ${statusColors[status]}`}>{status}</span>
+                  <span className="mt-1 block max-w-full truncate font-montserrat text-[11px] font-normal leading-[16px] text-[#7288A3]" title={statusReason(document, status)}>
+                    {statusReason(document, status)}
+                  </span>
                 </div>
                 <span className="flex-shrink-0 font-montserrat text-[12px] font-normal leading-[18px] text-[#10233A]" style={{ width: columns[3].width }}>{displayUploadedDate(document)}</span>
                 </div>
