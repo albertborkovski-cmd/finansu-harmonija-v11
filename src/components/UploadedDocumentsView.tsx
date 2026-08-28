@@ -140,10 +140,6 @@ function sourceValue(document: DbDocument) {
   return document.created_by || document.source || 'Unknown source';
 }
 
-function isUnresolved(status: UploadedStatus) {
-  return status === 'Processing' || statusGroup(status) === 'Needs attention';
-}
-
 export default function UploadedDocumentsView({
   onOpenDocument,
 }: {
@@ -261,7 +257,7 @@ export default function UploadedDocumentsView({
         const status = uploadedStatus(document);
         const group = statusGroup(status);
         if (activeGroup !== 'All' && group !== activeGroup) return false;
-        if (!isUnresolved(status) && cutoff && uploadedTimestamp(document) < cutoff) return false;
+        if (cutoff && uploadedTimestamp(document) < cutoff) return false;
         if (normalizedDocument && !`${document.file_case} ${document.number}`.toLowerCase().includes(normalizedDocument)) return false;
         const organizationName = organizationNames.get(document.company_id || '') || 'Organization not identified';
         if (normalizedOrganization && !organizationName.toLowerCase().includes(normalizedOrganization)) return false;
