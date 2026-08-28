@@ -773,7 +773,9 @@ export default function UploadedDocumentsView({
 
               {issueMode && (
                 <section className="mt-6 rounded-xl border border-[#D3E1EC] p-4">
-                  <label className="font-montserrat text-[12px] font-semibold text-[#10233A]">Required comment</label>
+                  <label className="font-montserrat text-[12px] font-semibold text-[#10233A]">
+                    Required comment <span className="text-[#D64545]">*</span>
+                  </label>
                   <textarea value={issueComment} onChange={(event) => setIssueComment(event.target.value)} rows={4} className="mt-2 w-full resize-none rounded-lg border border-[#D3E1EC] p-3 font-montserrat text-[12px] outline-none focus:border-[#007EA7]" />
                   <button type="button" disabled={!issueComment.trim()} onClick={() => void reportIssue()} className="mt-3 h-9 w-full rounded-lg bg-[#007EA7] font-montserrat text-[12px] font-semibold text-white disabled:opacity-40">Send to OCR review</button>
                 </section>
