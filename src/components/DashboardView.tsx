@@ -22,6 +22,9 @@ type OcrAdditionalInformation = {
 
 type DashboardAnalyticsCategory = 'processing' | 'processed' | 'attention';
 
+const MAX_UPLOAD_FILE_SIZE = 50 * 1024 * 1024;
+const SUPPORTED_UPLOAD_EXTENSIONS = new Set(['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff']);
+
 const PROCESSED_STATUSES = new Set([
   'paid',
   'accepted',
@@ -587,6 +590,22 @@ export default function DashboardView({
 
   const uploadForOcr = async (files: File[]) => {
     if (!allCompanies || files.length === 0 || uploading) return;
+
+    const unsupportedFile = files.find((file) => {
+      const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+      return !SUPPORTED_UPLOAD_EXTENSIONS.has(extension);
+    });
+    if (unsupportedFile) {
+      setUploadFeedback(`Unsupported file format: ${unsupportedFile.name}. Use PDF, JPG, PNG or TIF.`);
+      return;
+    }
+
+    const oversizedFile = files.find((file) => file.size > MAX_UPLOAD_FILE_SIZE);
+    if (oversizedFile) {
+      setUploadFeedback(`${oversizedFile.name} exceeds the 50 MB file size limit.`);
+      return;
+    }
+
     setUploading(true);
     setUploadFeedback('');
     try {
@@ -777,24 +796,22 @@ export default function DashboardView({
         {/* 2×3 card grid */}
         <div className="dashboard-card-grid grid grid-cols-1 items-start gap-5">
 
-          {/* ── Card 1: Incoming documents ─────────────────────────────── */}
+          {/* ── Card 1: Uploading documents ────────────────────────────── */}
           <Card className={allCompanies ? 'col-span-full w-full' : ''}>
             <div className="flex flex-col gap-2">
               <CardHeader
-                title="Incoming documents"
+                title="Uploading documents"
                 right={<Info size={20} className="text-[#007EA7] flex-shrink-0" />}
               />
               <div className="flex items-center gap-1">
-                <span className="font-montserrat font-medium text-[14px] leading-5 text-[#161616]">Or send it to:</span>
+                <span className="font-montserrat font-medium text-[14px] leading-5 text-[#161616]">Or email documents to:</span>
                 <span className="font-montserrat font-medium text-[14px] leading-5 text-[#7288A3]">demo@meso.lt</span>
-                <button className="ml-1"><Copy size={14} className="text-[#007EA7]" /></button>
+                <button type="button" className="ml-1" aria-label="Copy document upload email"><Copy size={14} className="text-[#007EA7]" /></button>
               </div>
             </div>
 
             {/* Drop zone */}
-            <button
-              type="button"
-              onClick={() => allCompanies && uploadInputRef.current?.click()}
+            <div
               onDragOver={(event) => {
                 if (!allCompanies) return;
                 event.preventDefault();
@@ -807,18 +824,35 @@ export default function DashboardView({
                 setDraggingFiles(false);
                 void uploadForOcr(Array.from(event.dataTransfer.files));
               }}
-              className={`flex h-[156px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-5 transition-colors ${draggingFiles ? 'border-[#007EA7] bg-[#F0F9FF]' : 'border-[#AFC3D2] bg-[#FCFEFF]'} ${allCompanies ? 'cursor-pointer' : 'cursor-default'}`}
+              className={`flex h-[156px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-5 transition-colors ${draggingFiles ? 'border-[#007EA7] bg-[#F0F9FF]' : 'border-[#AFC3D2] bg-[#FCFEFF]'}`}
             >
               <Upload size={28} className="text-[#7288A3]" />
               <p className="text-center font-montserrat text-[13px] font-medium leading-5 text-[#7288A3]">
-                {uploading ? 'Submitting documents for OCR processing…' : 'Click to browse files or drag & drop files here'}
+                {uploading ? (
+                  'Submitting documents for OCR processing…'
+                ) : (
+                  <>
+                    Drag &amp; drop files here or{' '}
+                    <button
+                      type="button"
+                      disabled={!allCompanies}
+                      onClick={() => uploadInputRef.current?.click()}
+                      className="font-semibold text-[#007EA7] underline decoration-1 underline-offset-2 transition-colors hover:text-[#005F7D] disabled:cursor-default disabled:text-[#7288A3]"
+                    >
+                      browse files
+                    </button>
+                  </>
+                )}
+              </p>
+              <p className="text-center font-montserrat text-[12px] font-medium leading-[18px] text-[#8CA0B8]">
+                Supported: PDF, JPG, PNG, TIF <span aria-hidden="true">*</span> Max file size: 50 MB
               </p>
               {uploadFeedback && (
                 <span className="font-montserrat text-[12px] font-medium not-italic text-[#007EA7]">
                   {uploadFeedback}
                 </span>
               )}
-            </button>
+            </div>
             {allCompanies && (
               <input
                 ref={uploadInputRef}
