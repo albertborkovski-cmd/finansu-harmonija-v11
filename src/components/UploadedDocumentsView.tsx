@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Check, FileText, Plus, Search, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronDown, FileText, Plus, Search, X } from 'lucide-react';
 import { PageHeader } from './PageHeader';
 import ColumnSortButton, { useMultiColumnSort } from './ColumnSortButton';
 import type { ColConfig } from './ColumnSettingsPanel';
@@ -118,6 +118,7 @@ export default function UploadedDocumentsView({
   const [loading, setLoading] = useState(true);
   const [activeGroup, setActiveGroup] = useState<StatusGroup>('All');
   const [showFilters, setShowFilters] = useState(false);
+  const [openFilter, setOpenFilter] = useState<UploadedFilterKey | null>(null);
   const [visibleFilterKeys, setVisibleFilterKeys] = useState<UploadedFilterKey[]>([]);
   const [pendingFilterKeys, setPendingFilterKeys] = useState<UploadedFilterKey[]>([]);
   const [dateFilter, setDateFilter] = useState('30');
@@ -155,14 +156,18 @@ export default function UploadedDocumentsView({
   }, []);
 
   useEffect(() => {
-    if (!showFilters) return;
+    if (!showFilters && openFilter === null) return;
     const closeOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !filterMenuRef.current?.contains(event.target)) {
         setShowFilters(false);
+        setOpenFilter(null);
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowFilters(false);
+      if (event.key === 'Escape') {
+        setShowFilters(false);
+        setOpenFilter(null);
+      }
     };
     document.addEventListener('pointerdown', closeOutside);
     document.addEventListener('keydown', closeOnEscape);
@@ -170,7 +175,7 @@ export default function UploadedDocumentsView({
       document.removeEventListener('pointerdown', closeOutside);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [showFilters]);
+  }, [openFilter, showFilters]);
 
   const organizationNames = useMemo(
     () => new Map(organizations.map((organization) => [organization.id, organization.name])),
@@ -221,6 +226,34 @@ export default function UploadedDocumentsView({
     ? sortedDocuments
     : sortedDocuments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const sourceTypes = [...new Set(documents.map((document) => document.source).filter(Boolean))];
+  const filterOptions: Record<UploadedFilterKey, Array<{ label: string; value: string }>> = {
+    uploaded: [
+      { label: 'Last 30 days', value: '30' },
+      { label: 'Last 90 days', value: '90' },
+      { label: 'Last 12 months', value: '365' },
+      { label: 'All time', value: 'all' },
+    ],
+    organization: [
+      { label: 'All', value: '' },
+      ...[...new Set(organizations.map((organization) => organization.name).filter(Boolean))]
+        .sort((left, right) => left.localeCompare(right))
+        .map((value) => ({ label: value, value })),
+    ],
+    status: [
+      { label: 'All', value: '' },
+      ...Object.keys(statusColors).map((value) => ({ label: value, value })),
+    ],
+    sourceType: [
+      { label: 'All', value: '' },
+      ...sourceTypes.map((value) => ({ label: value, value })),
+    ],
+    sourceValue: [
+      { label: 'All', value: '' },
+      ...[...new Set(documents.map(sourceValue).filter(Boolean))]
+        .sort((left, right) => left.localeCompare(right))
+        .map((value) => ({ label: value, value })),
+    ],
+  };
   const assignmentOptions = organizations.filter((organization) => {
     const query = organizationSearch.trim().toLowerCase();
     return !query || `${organization.name} ${organization.company_code || ''}`.toLowerCase().includes(query);
@@ -270,18 +303,29 @@ export default function UploadedDocumentsView({
     setPage(1);
   };
 
+  const currentFilterValue = (key: UploadedFilterKey) => {
+    if (key === 'uploaded') return dateFilter;
+    if (key === 'organization') return organizationFilter;
+    if (key === 'status') return statusFilter;
+    if (key === 'sourceType') return sourceTypeFilter;
+    return sourceValueFilter;
+  };
+
+  const setCurrentFilterValue = (key: UploadedFilterKey, value: string) => {
+    if (key === 'uploaded') setDateFilter(value);
+    if (key === 'organization') setOrganizationFilter(value);
+    if (key === 'status') setStatusFilter(value);
+    if (key === 'sourceType') setSourceTypeFilter(value);
+    if (key === 'sourceValue') setSourceValueFilter(value);
+    setPage(1);
+  };
+
   const applyPendingFilters = () => {
     visibleFilterKeys
       .filter((key) => !pendingFilterKeys.includes(key))
       .forEach(clearFilterValue);
     setVisibleFilterKeys(pendingFilterKeys);
     setShowFilters(false);
-  };
-
-  const removeFilter = (key: UploadedFilterKey) => {
-    setVisibleFilterKeys((current) => current.filter((item) => item !== key));
-    setPendingFilterKeys((current) => current.filter((item) => item !== key));
-    clearFilterValue(key);
   };
 
   const originalForDuplicate = selectedDocument && uploadedStatus(selectedDocument) === 'Duplicate'
@@ -322,12 +366,76 @@ export default function UploadedDocumentsView({
               </button>
             ))}
           </div>
+          {visibleFilterKeys.map((key) => {
+            const filter = UPLOADED_FILTERS.find((item) => item.key === key);
+            if (!filter) return null;
+            const value = currentFilterValue(key);
+            const displayValue = filterOptions[key].find((option) => option.value === value)?.label || 'All';
+            const isOpen = openFilter === key;
+            return (
+              <div key={key} className="relative flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenFilter((current) => current === key ? null : key);
+                    setShowFilters(false);
+                  }}
+                  aria-expanded={isOpen}
+                  aria-label={`Filter by ${filter.label}`}
+                  className="flex h-7 max-w-[240px] items-center gap-1 rounded bg-[#E5EDF9] px-2 py-[5px] font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3] hover:bg-[#DCE7F6]"
+                >
+                  <span className="truncate whitespace-nowrap">
+                    {filter.label}: <span className="text-[#10233A]">{displayValue}</span>
+                  </span>
+                  {value && key !== 'uploaded' ? (
+                    <X
+                      size={15}
+                      className="flex-shrink-0"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        clearFilterValue(key);
+                        setOpenFilter(null);
+                      }}
+                    />
+                  ) : (
+                    <ChevronDown size={15} className={`flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+                  )}
+                </button>
+                {isOpen && (
+                  <div className="absolute left-0 top-[32px] z-40 min-w-[220px] overflow-hidden rounded-lg border border-[#D3E1EC] bg-white py-1 shadow-[0_8px_24px_rgba(16,35,58,0.14)]">
+                    <div className="max-h-[240px] overflow-y-auto">
+                      {filterOptions[key].map((option) => {
+                        const checked = value === option.value;
+                        return (
+                          <button
+                            key={`${key}-${option.value}`}
+                            type="button"
+                            onClick={() => {
+                              setCurrentFilterValue(key, option.value);
+                              setOpenFilter(null);
+                            }}
+                            className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-[#F2F7FC]"
+                          >
+                            <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[4px] border ${checked ? 'border-[#007EA7] bg-[#007EA7]' : 'border-[#A1B6C6] bg-white'}`}>
+                              {checked && <Check size={13} strokeWidth={2.5} className="text-white" />}
+                            </span>
+                            <span className="font-montserrat text-[13px] font-medium text-[#10233A]">{option.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
           <div className="relative flex-shrink-0">
             <button
               type="button"
               onClick={() => {
                 setPendingFilterKeys(visibleFilterKeys);
                 setShowFilters((current) => !current);
+                setOpenFilter(null);
               }}
               aria-expanded={showFilters}
               className="flex h-7 items-center gap-1 rounded bg-[#E5EDF9] px-2 py-[5px] font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3] hover:bg-[#DCE7F6]"
@@ -376,39 +484,6 @@ export default function UploadedDocumentsView({
           </div>
         </div>
       </div>
-
-      {visibleFilterKeys.length > 0 && (
-        <div className="flex min-h-7 flex-wrap items-center gap-2">
-          {visibleFilterKeys.map((key) => {
-            const label = UPLOADED_FILTERS.find((filter) => filter.key === key)?.label ?? key;
-            return (
-              <div key={key} className="flex h-7 max-w-[260px] items-center gap-1 rounded bg-[#E5EDF9] px-2 font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3]">
-                <span className="whitespace-nowrap">{label}:</span>
-                {key === 'uploaded' && (
-                  <select aria-label="Uploaded date filter" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none">
-                    <option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="all">All time</option>
-                  </select>
-                )}
-                {key === 'organization' && <input aria-label="Organization filter" value={organizationFilter} onChange={(event) => setOrganizationFilter(event.target.value)} placeholder="Name or code" className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none placeholder:text-[#A1B6C6]" />}
-                {key === 'status' && (
-                  <select aria-label="Status filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none">
-                    <option value="">All</option>{Object.keys(statusColors).map((status) => <option key={status} value={status}>{status}</option>)}
-                  </select>
-                )}
-                {key === 'sourceType' && (
-                  <select aria-label="Source type filter" value={sourceTypeFilter} onChange={(event) => setSourceTypeFilter(event.target.value)} className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none">
-                    <option value="">All</option>{sourceTypes.map((source) => <option key={source} value={source}>{source}</option>)}
-                  </select>
-                )}
-                {key === 'sourceValue' && <input aria-label="Source value filter" value={sourceValueFilter} onChange={(event) => setSourceValueFilter(event.target.value)} placeholder="Email or user" className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none placeholder:text-[#A1B6C6]" />}
-                <button type="button" aria-label={`Remove ${label} filter`} onClick={() => removeFilter(key)} className="flex h-4 w-4 flex-shrink-0 items-center justify-center text-[#7288A3] hover:text-[#007EA7]">
-                  <X size={14} />
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
 
       {notice && <div className="rounded-lg bg-[#EAF8F3] px-4 py-2 font-montserrat text-[12px] font-medium text-[#008A6A]">{notice}</div>}
 
