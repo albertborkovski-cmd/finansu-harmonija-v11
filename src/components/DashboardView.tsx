@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Info, Copy, RefreshCw, CheckCircle, XCircle, AlertCircle, HelpCircle, Upload, BarChart2, LineChart, PieChart, Settings, X, Check } from 'lucide-react';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
 import { usePersistentState } from '../hooks/usePersistentState';
-import { APP_MODULES, type AccessMap } from '../lib/accessControl';
+import type { AccessMap } from '../lib/accessControl';
 import { PageHeader } from './PageHeader';
 import CompanyBreadcrumb from './CompanyBreadcrumb';
 
@@ -254,14 +254,6 @@ type GlobalDashboardStats = {
   }>;
 };
 
-type DashboardChatMessage = {
-  id: string;
-  author: string;
-  timestamp: string;
-  text: string;
-  direction: 'incoming' | 'outgoing';
-};
-
 const EMPTY_GLOBAL_STATS: GlobalDashboardStats = {
   companyCount: 0,
   documentCount: 0,
@@ -327,18 +319,10 @@ function formatAmount(value: number) {
   }).format(value);
 }
 
-function groupByQuarter(values: number[]) {
-  return [0, 1, 2, 3].map((quarter) =>
-    values.slice(quarter * 3, quarter * 3 + 3).reduce((sum, value) => sum + value, 0),
-  );
-}
-
 export default function DashboardView({
   companyId,
   clientName,
   allCompanies = false,
-  roleNames = [],
-  access,
 }: {
   companyId?: string;
   clientName?: string;
@@ -359,10 +343,6 @@ export default function DashboardView({
   const [uploading, setUploading] = useState(false);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [uploadFeedback, setUploadFeedback] = useState('');
-  const [chatMessages] = usePersistentState<DashboardChatMessage[]>(
-    'finansu-harmonija:v7:chat:messages',
-    [],
-  );
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const additionalInformationStorageKey = `finansu-harmonija:v11:dashboard:ocr-additional-information:${companyId ?? (allCompanies ? 'all-companies' : clientName ?? 'dashboard')}`;
   const [additionalInformation, setAdditionalInformation] = usePersistentState<OcrAdditionalInformation>(
@@ -403,29 +383,6 @@ export default function DashboardView({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [additionalInformation, showAdditionalInformation]);
-
-  const unansweredChats = useMemo(() => {
-    const lastOutgoingIndex = chatMessages.reduce(
-      (latest, message, index) => message.direction === 'outgoing' ? index : latest,
-      -1,
-    );
-    const grouped = new Map<string, { author: string; count: number; lastMessage: string; timestamp: string }>();
-
-    chatMessages.forEach((message, index) => {
-      if (message.direction !== 'incoming' || index <= lastOutgoingIndex) return;
-      const current = grouped.get(message.author);
-      grouped.set(message.author, {
-        author: message.author,
-        count: (current?.count ?? 0) + 1,
-        lastMessage: message.text,
-        timestamp: message.timestamp,
-      });
-    });
-
-    return Array.from(grouped.values()).sort((a, b) => b.timestamp.localeCompare(a.timestamp));
-  }, [chatMessages]);
-
-  const unansweredChatCount = unansweredChats.reduce((total, chat) => total + chat.count, 0);
 
   const refreshGlobalStats = useCallback(async () => {
     const [companyResult, documentResult] = await Promise.all([
@@ -663,26 +620,6 @@ export default function DashboardView({
   const incomeData = globalStats.incomeByYear[activeYear3] ?? Array(12).fill(0);
   const expenseData = globalStats.expenseByYear[activeYear3] ?? Array(12).fill(0);
   const revenueData = globalStats.incomeByYear[activeYear5] ?? Array(12).fill(0);
-  const processedDocumentsMonthly = globalStats.processedDocumentsByYear[activeYear5] ?? Array(12).fill(0);
-  const documentsToProcessMonthly = globalStats.documentsToProcessByYear[activeYear5] ?? Array(12).fill(0);
-  const processedDocumentSeries = chartMode5 === 'quarterly'
-    ? groupByQuarter(processedDocumentsMonthly)
-    : processedDocumentsMonthly;
-  const documentsToProcessSeries = chartMode5 === 'quarterly'
-    ? groupByQuarter(documentsToProcessMonthly)
-    : documentsToProcessMonthly;
-  const processingPeriodLabels = chartMode5 === 'quarterly' ? ['Q1', 'Q2', 'Q3', 'Q4'] : MONTHS_SHORT;
-  const processedDocumentTotal = processedDocumentSeries.reduce((sum, value) => sum + value, 0);
-  const documentToProcessTotal = documentsToProcessSeries.reduce((sum, value) => sum + value, 0);
-  const processingChartMaximum = Math.max(1, ...processedDocumentSeries, ...documentsToProcessSeries);
-  const permissionRows = APP_MODULES.map((module) => ({
-    id: module.id,
-    label: module.label,
-    view: access?.[module.id].view ?? false,
-    edit: access?.[module.id].edit ?? false,
-  }));
-  const editablePermissionCount = permissionRows.filter((permission) => permission.edit).length;
-  const viewOnlyPermissionCount = permissionRows.filter((permission) => permission.view && !permission.edit).length;
   const expData6 = globalStats.expenseByYear[activeYear6] ?? Array(12).fill(0);
   const statusCount = (...statuses: string[]) => statuses.reduce(
     (total, status) => total + (globalStats.statusCounts[status.toLowerCase()] ?? 0),
@@ -724,12 +661,6 @@ export default function DashboardView({
   );
   const pendingAmount = statusAmount('Pending', 'Submitted', 'Draft');
   const overdueAmount = statusAmount('Overdue');
-  const reviewStatusCount = statusCount;
-  const exceptionalReviewCount = reviewStatusCount('Exceptional', 'Exception');
-  const needsInfoReviewCount = reviewStatusCount('Needs info', 'Needs Info', 'Provide Additional');
-  const duplicateErrorReviewCount = reviewStatusCount('Duplicate Error', 'Dublicate Error', 'Duplicate');
-  const documentsRequiringReview = exceptionalReviewCount + needsInfoReviewCount + duplicateErrorReviewCount;
-
   return (
     <div className="dashboard-view flex min-h-full min-w-0 flex-col gap-8 bg-white py-14" style={{ paddingLeft: 'clamp(24px, 5vw, 72px)', paddingRight: 'clamp(24px, 5vw, 72px)' }}>
       <PageHeader title="Dashboard" />
@@ -871,58 +802,7 @@ export default function DashboardView({
           </Card>
 
           {/* ── Card 2: assigned organizations / VAT overview ───────────── */}
-          {allCompanies ? (
-            <Card className="col-span-full w-full">
-              <CardHeader
-                title="Assigned organizations"
-                right={
-                  <span className="rounded-full bg-[#E6F2F6] px-3 py-1 font-montserrat text-[12px] font-semibold text-[#007EA7]">
-                    {globalStats.organizations.length} assigned
-                  </span>
-                }
-              />
-              <div className="h-[258px] overflow-y-auto pr-1">
-                <div className="sticky top-0 z-10 grid grid-cols-[minmax(150px,1fr)_90px_72px_92px] gap-3 rounded-t-lg bg-[#F8FDFF] px-3 py-2">
-                  <span className="font-montserrat text-[11px] font-medium text-[#7288A3]">Organization</span>
-                  <span className="font-montserrat text-[11px] font-medium text-[#7288A3]">Status</span>
-                  <span className="text-right font-montserrat text-[11px] font-medium text-[#7288A3]">Documents</span>
-                  <span className="text-right font-montserrat text-[11px] font-medium text-[#7288A3]">Actions</span>
-                </div>
-                {globalStats.organizations.map((organization, index) => (
-                  <div
-                    key={organization.id}
-                    className={`grid grid-cols-[minmax(150px,1fr)_90px_72px_92px] items-center gap-3 px-3 py-2.5 ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'}`}
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-montserrat text-[12px] font-semibold text-[#10233A]">
-                        {organization.name}
-                      </div>
-                      <div className="truncate font-montserrat text-[10px] text-[#7288A3]">
-                        {organization.companyCode}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className={`h-1.5 w-1.5 flex-shrink-0 rounded-full ${organization.status === 'Active' ? 'bg-[#01BF92]' : 'bg-[#EEB648]'}`} />
-                      <span className="truncate font-montserrat text-[11px] text-[#10233A]">
-                        {organization.status}
-                      </span>
-                    </div>
-                    <span className="text-right font-montserrat text-[12px] font-medium text-[#10233A]">
-                      {organization.documentCount}
-                    </span>
-                    <span className={`text-right font-montserrat text-[12px] font-semibold ${organization.actionRequired > 0 ? 'text-[#CC4F00]' : 'text-[#7288A3]'}`}>
-                      {organization.actionRequired}
-                    </span>
-                  </div>
-                ))}
-                {globalStats.organizations.length === 0 && (
-                  <div className="flex min-h-[220px] items-center justify-center font-montserrat text-[13px] text-[#7288A3]">
-                    No organizations assigned
-                  </div>
-                )}
-              </div>
-            </Card>
-          ) : (
+          {!allCompanies && (
           <Card>
             <div className="flex flex-col gap-2">
               <CardHeader
@@ -993,54 +873,7 @@ export default function DashboardView({
           )}
 
           {/* ── Card 3: unanswered chats / Income & Expenses ───────────── */}
-          {allCompanies ? (
-            <Card>
-              <CardHeader
-                title="Chats"
-                right={
-                  <span className={`rounded-full px-3 py-1 font-montserrat text-[12px] font-semibold ${unansweredChatCount > 0 ? 'bg-[#FFF1E8] text-[#CC4F00]' : 'bg-[#EAF7F3] text-[#008A6A]'}`}>
-                    {unansweredChatCount} unanswered
-                  </span>
-                }
-              />
-              <div className="h-[258px] overflow-y-auto pr-1">
-                <div className="sticky top-0 z-10 grid grid-cols-[128px_minmax(150px,1fr)_82px] gap-3 rounded-t-lg bg-[#F8FDFF] px-3 py-2">
-                  <span className="font-montserrat text-[11px] font-medium text-[#7288A3]">From</span>
-                  <span className="font-montserrat text-[11px] font-medium text-[#7288A3]">Last message</span>
-                  <span className="text-right font-montserrat text-[11px] font-medium text-[#7288A3]">Unanswered</span>
-                </div>
-                {unansweredChats.map((chat, index) => (
-                  <div
-                    key={chat.author}
-                    className={`grid grid-cols-[128px_minmax(150px,1fr)_82px] items-center gap-3 px-3 py-3 ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'}`}
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-montserrat text-[12px] font-semibold text-[#10233A]">
-                        {chat.author}
-                      </div>
-                      <div className="truncate font-montserrat text-[10px] text-[#8FA6B8]">
-                        {chat.timestamp}
-                      </div>
-                    </div>
-                    <span className="truncate font-montserrat text-[11px] text-[#536D84]" title={chat.lastMessage}>
-                      {chat.lastMessage}
-                    </span>
-                    <div className="flex justify-end">
-                      <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-[#FFF1E8] px-2 font-montserrat text-[12px] font-semibold text-[#CC4F00]">
-                        {chat.count}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-                {unansweredChats.length === 0 && (
-                  <div className="flex min-h-[220px] flex-col items-center justify-center gap-2 text-center">
-                    <span className="font-montserrat text-[13px] font-semibold text-[#10233A]">No unanswered chats</span>
-                    <span className="font-montserrat text-[11px] text-[#7288A3]">All received messages have been answered.</span>
-                  </div>
-                )}
-              </div>
-            </Card>
-          ) : (
+          {!allCompanies && (
           <Card>
             <div className="flex flex-col gap-2">
               <div className="flex flex-row items-center justify-between gap-2 flex-wrap">
@@ -1097,54 +930,7 @@ export default function DashboardView({
           )}
 
           {/* ── Card 4: documents requiring review / Payment structure ─── */}
-          {allCompanies ? (
-            <Card>
-              <CardHeader
-                title="Documents requiring review"
-                right={
-                  <span className={`rounded-full px-3 py-1 font-montserrat text-[12px] font-semibold ${documentsRequiringReview > 0 ? 'bg-[#FFF1E8] text-[#CC4F00]' : 'bg-[#EAF7F3] text-[#008A6A]'}`}>
-                    {documentsRequiringReview} documents
-                  </span>
-                }
-              />
-              <div className="flex min-h-[258px] flex-col gap-3">
-                {[
-                  { label: 'Exceptional', count: exceptionalReviewCount, color: '#FF6200', background: '#FFF1E8' },
-                  { label: 'Needs info', count: needsInfoReviewCount, color: '#007EA7', background: '#E6F2F6' },
-                  { label: 'Duplicate Error', count: duplicateErrorReviewCount, color: '#7C3AED', background: '#F3EEFF' },
-                ].map((status) => (
-                  <div
-                    key={status.label}
-                    className="flex min-h-[66px] items-center gap-3 rounded-xl border border-[#E1EBF2] bg-white px-4 py-3"
-                  >
-                    <span
-                      className="h-9 w-1.5 flex-shrink-0 rounded-full"
-                      style={{ backgroundColor: status.color }}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-montserrat text-[13px] font-semibold text-[#10233A]">
-                        {status.label}
-                      </div>
-                      <div className="font-montserrat text-[11px] text-[#7288A3]">
-                        Documents waiting for review
-                      </div>
-                    </div>
-                    <span
-                      className="flex h-10 min-w-10 items-center justify-center rounded-full px-3 font-montserrat text-[15px] font-semibold"
-                      style={{ color: status.color, backgroundColor: status.background }}
-                    >
-                      {status.count}
-                    </span>
-                  </div>
-                ))}
-                {documentsRequiringReview === 0 && (
-                  <div className="mt-auto flex items-center justify-center rounded-lg bg-[#F8FDFF] px-3 py-2 font-montserrat text-[11px] text-[#7288A3]">
-                    No documents currently require review.
-                  </div>
-                )}
-              </div>
-            </Card>
-          ) : (
+          {!allCompanies && (
           <Card>
             <div className="flex flex-col gap-2">
               <div className="flex flex-row items-center justify-between gap-2 flex-wrap">
@@ -1232,73 +1018,7 @@ export default function DashboardView({
           )}
 
           {/* ── Card 5: document processing / Revenue dynamics ─────────── */}
-          {allCompanies ? (
-            <Card>
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-row items-start justify-between gap-3">
-                  <div>
-                    <h2 className="font-montserrat text-[22px] font-semibold leading-8 text-[#10233A]">
-                      Document processing
-                    </h2>
-                    <p className="font-montserrat text-[11px] text-[#7288A3]">
-                      Processed and waiting documents by selected period
-                    </p>
-                  </div>
-                  <YearSelector years={dashboardYears} active={activeYear5} onSelect={setActiveYear5} />
-                </div>
-                <div className="flex items-center gap-4">
-                  <Radio checked={chartMode5 === 'monthly'} label="Monthly" onClick={() => setChartMode5('monthly')} />
-                  <Radio checked={chartMode5 === 'quarterly'} label="Quarterly" onClick={() => setChartMode5('quarterly')} />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#EAF7F3] px-4 py-3">
-                  <div className="font-montserrat text-[11px] font-medium text-[#536D84]">Processed</div>
-                  <div className="mt-1 font-montserrat text-[24px] font-semibold leading-7 text-[#008A6A]">
-                    {processedDocumentTotal}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-[#FFF1E8] px-4 py-3">
-                  <div className="font-montserrat text-[11px] font-medium text-[#536D84]">To process</div>
-                  <div className="mt-1 font-montserrat text-[24px] font-semibold leading-7 text-[#CC4F00]">
-                    {documentToProcessTotal}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex min-h-[150px] flex-1 items-end gap-1 rounded-xl border border-[#E1EBF2] bg-[#FCFEFF] px-3 pb-2 pt-4">
-                {processingPeriodLabels.map((label, index) => (
-                  <div key={label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1">
-                    <div className="flex h-[102px] w-full items-end justify-center gap-[2px]">
-                      <div
-                        className="w-[36%] min-w-[3px] rounded-t bg-[#01BF92] transition-[height]"
-                        style={{ height: `${Math.max(processedDocumentSeries[index] ? 6 : 0, (processedDocumentSeries[index] / processingChartMaximum) * 100)}%` }}
-                        title={`${label}: ${processedDocumentSeries[index]} processed`}
-                      />
-                      <div
-                        className="w-[36%] min-w-[3px] rounded-t bg-[#FF8A3D] transition-[height]"
-                        style={{ height: `${Math.max(documentsToProcessSeries[index] ? 6 : 0, (documentsToProcessSeries[index] / processingChartMaximum) * 100)}%` }}
-                        title={`${label}: ${documentsToProcessSeries[index]} to process`}
-                      />
-                    </div>
-                    <span className="font-montserrat text-[9px] text-[#7288A3]">{label}</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-4">
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-sm bg-[#01BF92]" />
-                  <span className="font-montserrat text-[11px] text-[#10233A]">Processed</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-sm bg-[#FF8A3D]" />
-                  <span className="font-montserrat text-[11px] text-[#10233A]">To process</span>
-                </div>
-              </div>
-            </Card>
-          ) : (
+          {!allCompanies && (
           <Card>
             <div className="flex flex-col gap-2">
               <div className="flex flex-row items-center justify-between gap-2 flex-wrap">
@@ -1341,74 +1061,7 @@ export default function DashboardView({
           )}
 
           {/* ── Card 6: permissions and roles / Expense analysis ───────── */}
-          {allCompanies ? (
-            <Card>
-              <CardHeader
-                title="Permissions & roles"
-                right={
-                  <span className="rounded-full bg-[#E6F2F6] px-3 py-1 font-montserrat text-[12px] font-semibold text-[#007EA7]">
-                    {roleNames.length} {roleNames.length === 1 ? 'role' : 'roles'}
-                  </span>
-                }
-              />
-
-              <div className="flex flex-wrap gap-2">
-                {(roleNames.length ? roleNames : ['Unassigned']).map((role) => (
-                  <span
-                    key={role}
-                    className="rounded-lg border border-[#CFE0EB] bg-[#F8FDFF] px-3 py-1.5 font-montserrat text-[11px] font-semibold text-[#10233A]"
-                  >
-                    {role}
-                  </span>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[#EAF7F3] px-4 py-3">
-                  <div className="font-montserrat text-[11px] font-medium text-[#536D84]">Can edit</div>
-                  <div className="mt-1 font-montserrat text-[22px] font-semibold text-[#008A6A]">
-                    {editablePermissionCount}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-[#EEF5FA] px-4 py-3">
-                  <div className="font-montserrat text-[11px] font-medium text-[#536D84]">View only</div>
-                  <div className="mt-1 font-montserrat text-[22px] font-semibold text-[#007EA7]">
-                    {viewOnlyPermissionCount}
-                  </div>
-                </div>
-              </div>
-
-              <div className="max-h-[214px] overflow-y-auto pr-1">
-                <div className="sticky top-0 z-10 grid grid-cols-[minmax(125px,1fr)_86px] gap-3 rounded-t-lg bg-[#F8FDFF] px-3 py-2">
-                  <span className="font-montserrat text-[11px] font-medium text-[#7288A3]">Module</span>
-                  <span className="text-right font-montserrat text-[11px] font-medium text-[#7288A3]">Access</span>
-                </div>
-                {permissionRows.map((permission, index) => {
-                  const accessLabel = permission.edit ? 'Edit' : permission.view ? 'View' : 'No access';
-                  const accessColor = permission.edit ? '#008A6A' : permission.view ? '#007EA7' : '#8FA6B8';
-                  const accessBackground = permission.edit ? '#EAF7F3' : permission.view ? '#E6F2F6' : '#F2F5F7';
-                  return (
-                    <div
-                      key={permission.id}
-                      className={`grid grid-cols-[minmax(125px,1fr)_86px] items-center gap-3 px-3 py-2.5 ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'}`}
-                    >
-                      <span className="truncate font-montserrat text-[12px] font-medium text-[#10233A]">
-                        {permission.label}
-                      </span>
-                      <div className="flex justify-end">
-                        <span
-                          className="rounded-full px-2.5 py-1 font-montserrat text-[10px] font-semibold"
-                          style={{ color: accessColor, backgroundColor: accessBackground }}
-                        >
-                          {accessLabel}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </Card>
-          ) : (
+          {!allCompanies && (
           <Card>
             <div className="flex flex-col gap-2">
               <div className="flex flex-row items-center justify-between gap-2 flex-wrap">
