@@ -21,3 +21,31 @@ export function matchesTextSearch(value: unknown, query: string): boolean {
   const haystack = normalizeSearchText(value);
   return terms.every(term => haystack.includes(term));
 }
+
+/**
+ * Builds stable, de-duplicated suggestions from the same visible cell values
+ * used to filter a system table. This keeps autocomplete and row filtering in
+ * sync instead of maintaining two separate search definitions.
+ */
+export function getSearchSuggestions(
+  visibleRows: ReadonlyArray<ReadonlyArray<unknown>>,
+  query: string,
+  limit = 8,
+): string[] {
+  if (!normalizeSearchText(query)) return [];
+  const suggestions: string[] = [];
+  const seen = new Set<string>();
+
+  for (const row of visibleRows) {
+    for (const cell of row) {
+      const label = searchableText(cell).replace(/\s+/g, ' ').trim();
+      const normalizedLabel = normalizeSearchText(label);
+      if (!label || seen.has(normalizedLabel) || !matchesTextSearch(label, query)) continue;
+      seen.add(normalizedLabel);
+      suggestions.push(label);
+      if (suggestions.length >= limit) return suggestions;
+    }
+  }
+
+  return suggestions;
+}

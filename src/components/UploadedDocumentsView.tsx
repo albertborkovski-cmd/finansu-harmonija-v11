@@ -9,6 +9,7 @@ import OcrSearchField from './OcrSearchField';
 import TablePagination from './TablePagination';
 import { ResizeHandle, useColumnResize } from './useColumnResize';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
+import { getSearchSuggestions, matchesTextSearch } from '../utils/textSearch';
 
 type UploadedStatus =
   | 'Processing'
@@ -141,6 +142,18 @@ function sourceValue(document: DbDocument) {
   return document.created_by || document.source || 'Unknown source';
 }
 
+function uploadedVisibleSearchCells(document: DbDocument, organizationName: string) {
+  const status = uploadedStatus(document);
+  return [
+    document.file_case || document.number || document.id,
+    sourceValue(document),
+    organizationName,
+    status,
+    statusReason(document, status),
+    displayUploadedDate(document),
+  ];
+}
+
 function isUnresolved(status: UploadedStatus) {
   return status === 'Processing' || statusGroup(status) === 'Needs attention';
 }
@@ -269,22 +282,7 @@ export default function UploadedDocumentsView({
         if (activeGroup !== 'All' && group !== activeGroup) return false;
         if (!isUnresolved(status) && cutoff && uploadedTimestamp(document) < cutoff) return false;
         const organizationName = organizationNames.get(document.company_id || '') || 'Organization not identified';
-        const searchableText = [
-          document.file_case,
-          document.number,
-          document.client_counterparty,
-          document.document_type,
-          document.type,
-          document.document_date,
-          document.receive_date,
-          document.source,
-          sourceValue(document),
-          organizationName,
-          status,
-          document.total_amount,
-          document.currency,
-        ].filter(Boolean).join(' ').toLowerCase();
-        if (normalizedDocument && !searchableText.includes(normalizedDocument)) return false;
+        if (normalizedDocument && !matchesTextSearch(uploadedVisibleSearchCells(document, organizationName), documentFilter)) return false;
         if (normalizedOrganization && !organizationName.toLowerCase().includes(normalizedOrganization)) return false;
         if (statusFilter && status !== statusFilter) return false;
         if (sourceTypeFilter && (document.source || '').toLowerCase() !== sourceTypeFilter.toLowerCase()) return false;
@@ -294,32 +292,13 @@ export default function UploadedDocumentsView({
   }, [activeGroup, dateFilter, documentFilter, documents, organizationFilter, organizationNames, sourceTypeFilter, sourceValueFilter, statusFilter]);
 
   const searchSuggestions = useMemo(() => {
-    const query = documentFilter.trim().toLowerCase();
-    if (!query) return [];
-    const values: string[] = [];
-    const seen = new Set<string>();
-    for (const document of filteredDocuments) {
-      const candidates = [
-        document.file_case,
-        document.number,
-        organizationNames.get(document.company_id || ''),
-        document.client_counterparty,
-        document.document_type,
-        uploadedStatus(document),
-        document.source,
-        sourceValue(document),
-        document.document_date,
-      ];
-      for (const candidate of candidates) {
-        const value = candidate?.trim();
-        const normalized = value?.toLowerCase();
-        if (!value || !normalized?.includes(query) || seen.has(normalized)) continue;
-        seen.add(normalized);
-        values.push(value);
-        if (values.length === 8) return values;
-      }
-    }
-    return values;
+    return getSearchSuggestions(
+      filteredDocuments.map((document) => uploadedVisibleSearchCells(
+        document,
+        organizationNames.get(document.company_id || '') || 'Organization not identified',
+      )),
+      documentFilter,
+    );
   }, [documentFilter, filteredDocuments, organizationNames]);
 
   const {
