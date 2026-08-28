@@ -622,20 +622,17 @@ export default function UploadedDocumentsView({
                   {organizationName ? (
                     <span className="block truncate font-montserrat text-[12px] font-normal leading-[18px] text-[#10233A]">{organizationName}</span>
                   ) : (
-                    <>
-                      <span className="block font-montserrat text-[12px] font-normal leading-[18px] text-[#D64545]">Organization not identified</span>
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setSelectedDocument(document);
-                          setAssigningOrganization(true);
-                        }}
-                        className="mt-1 font-montserrat text-[11px] font-semibold text-[#007EA7]"
-                      >
-                        Assign organization
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setSelectedDocument(document);
+                        setAssigningOrganization(true);
+                      }}
+                      className="font-montserrat text-[11px] font-semibold text-[#007EA7]"
+                    >
+                      Assign organization
+                    </button>
                   )}
                 </div>
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[2].width }}>
