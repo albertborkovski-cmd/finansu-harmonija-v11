@@ -175,7 +175,6 @@ export default function UploadedDocumentsView({
   const { startResize } = useColumnResize(columns, setColumns);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const filterMenuRef = useRef<HTMLDivElement>(null);
-  const sidePanelRef = useRef<HTMLElement>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -220,21 +219,6 @@ export default function UploadedDocumentsView({
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [openFilter, showFilters]);
-
-  useEffect(() => {
-    if (!selectedDocument) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !sidePanelRef.current?.contains(event.target)) {
-        setSelectedDocument(null);
-        setAssigningOrganization(false);
-        setOrganizationSearch('');
-        setIssueMode(false);
-        setIssueComment('');
-      }
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    return () => document.removeEventListener('pointerdown', closeOutside);
-  }, [selectedDocument]);
 
   const organizationNames = useMemo(
     () => new Map(organizations.map((organization) => [organization.id, organization.name])),
@@ -351,6 +335,14 @@ export default function UploadedDocumentsView({
     setIssueComment('');
     setIssueMode(false);
     setNotice('OCR issue sent to MESO Worker for review.');
+  };
+
+  const closeSidePanel = () => {
+    setSelectedDocument(null);
+    setAssigningOrganization(false);
+    setOrganizationSearch('');
+    setIssueMode(false);
+    setIssueComment('');
   };
 
   const clearFilterValue = (key: UploadedFilterKey) => {
@@ -675,68 +667,80 @@ export default function UploadedDocumentsView({
       </section>
 
       {selectedDocument && (
-        <aside ref={sidePanelRef} className="fixed bottom-0 right-0 top-0 z-[70] flex w-[390px] max-w-[calc(100vw-24px)] flex-col border-l border-[#D3E1EC] bg-white shadow-[-12px_0_32px_rgba(16,35,58,0.12)]">
-          <div className="border-b border-[#D3E1EC] px-6 py-5">
-            <h2 className="truncate font-montserrat text-[18px] font-semibold text-[#10233A]">{selectedDocument.file_case || selectedDocument.number || selectedDocument.id}</h2>
-            <p className="mt-1 font-montserrat text-[11px] font-medium text-[#7288A3]">Click anywhere outside this panel to close it.</p>
-          </div>
-          <div className="flex-1 overflow-y-auto px-6 py-5">
-            <dl className="space-y-4">
-              {[
-                ['Status', uploadedStatus(selectedDocument)],
-                ['Reason', statusReason(selectedDocument, uploadedStatus(selectedDocument))],
-                ['Organization', organizationNames.get(selectedDocument.company_id || '') || 'Organization not identified'],
-                ['Source', selectedDocument.source || '—'],
-                ['Source value', sourceValue(selectedDocument)],
-                ['Uploaded', displayUploadedDate(selectedDocument)],
-                ['Processed', uploadedStatus(selectedDocument) === 'Processed' ? displayUploadedDate(selectedDocument) : '—'],
-              ].map(([label, value]) => (
-                <div key={label}>
-                  <dt className="font-montserrat text-[11px] font-semibold text-[#7288A3]">{label}</dt>
-                  <dd className="mt-1 whitespace-normal font-montserrat text-[13px] font-medium leading-5 text-[#10233A]">{value}</dd>
-                </div>
-              ))}
-            </dl>
+        <>
+          <button
+            type="button"
+            aria-label="Close document details"
+            onClick={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              closeSidePanel();
+            }}
+            className="fixed inset-0 z-[69] cursor-default bg-transparent"
+          />
+          <aside className="fixed bottom-0 right-0 top-0 z-[70] flex w-[390px] max-w-[calc(100vw-24px)] flex-col border-l border-[#D3E1EC] bg-white shadow-[-12px_0_32px_rgba(16,35,58,0.12)]">
+            <div className="border-b border-[#D3E1EC] px-6 py-5">
+              <h2 className="truncate font-montserrat text-[18px] font-semibold text-[#10233A]">{selectedDocument.file_case || selectedDocument.number || selectedDocument.id}</h2>
+              <p className="mt-1 font-montserrat text-[11px] font-medium text-[#7288A3]">Click anywhere outside this panel to close it.</p>
+            </div>
+            <div className="flex-1 overflow-y-auto px-6 py-5">
+              <dl className="space-y-4">
+                {[
+                  ['Status', uploadedStatus(selectedDocument)],
+                  ['Reason', statusReason(selectedDocument, uploadedStatus(selectedDocument))],
+                  ['Organization', organizationNames.get(selectedDocument.company_id || '') || 'Organization not identified'],
+                  ['Source', selectedDocument.source || '—'],
+                  ['Source value', sourceValue(selectedDocument)],
+                  ['Uploaded', displayUploadedDate(selectedDocument)],
+                  ['Processed', uploadedStatus(selectedDocument) === 'Processed' ? displayUploadedDate(selectedDocument) : '—'],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="font-montserrat text-[11px] font-semibold text-[#7288A3]">{label}</dt>
+                    <dd className="mt-1 whitespace-normal font-montserrat text-[13px] font-medium leading-5 text-[#10233A]">{value}</dd>
+                  </div>
+                ))}
+              </dl>
 
-            {assigningOrganization && (
-              <section className="mt-6 rounded-xl border border-[#D3E1EC] p-4">
-                <label className="relative block">
-                  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7288A3]" />
-                  <input value={organizationSearch} onChange={(event) => setOrganizationSearch(event.target.value)} placeholder="Search name or company code" className="h-9 w-full rounded-lg border border-[#D3E1EC] pl-9 pr-3 font-montserrat text-[12px] outline-none focus:border-[#007EA7]" />
-                </label>
-                <div className="mt-3 max-h-56 overflow-y-auto">
-                  {assignmentOptions.map((organization) => (
-                    <button key={organization.id} type="button" onClick={() => void assignOrganization(organization)} className="flex w-full flex-col rounded-lg px-3 py-2 text-left hover:bg-[#EEF7FA]">
-                      <span className="font-montserrat text-[12px] font-semibold text-[#10233A]">{organization.name}</span>
-                      <span className="font-montserrat text-[11px] text-[#7288A3]">{organization.company_code || 'No company code'}</span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
+              {assigningOrganization && (
+                <section className="mt-6 rounded-xl border border-[#D3E1EC] p-4">
+                  <label className="relative block">
+                    <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7288A3]" />
+                    <input value={organizationSearch} onChange={(event) => setOrganizationSearch(event.target.value)} placeholder="Search name or company code" className="h-9 w-full rounded-lg border border-[#D3E1EC] pl-9 pr-3 font-montserrat text-[12px] outline-none focus:border-[#007EA7]" />
+                  </label>
+                  <div className="mt-3 max-h-56 overflow-y-auto">
+                    {assignmentOptions.map((organization) => (
+                      <button key={organization.id} type="button" onClick={() => void assignOrganization(organization)} className="flex w-full flex-col rounded-lg px-3 py-2 text-left hover:bg-[#EEF7FA]">
+                        <span className="font-montserrat text-[12px] font-semibold text-[#10233A]">{organization.name}</span>
+                        <span className="font-montserrat text-[11px] text-[#7288A3]">{organization.company_code || 'No company code'}</span>
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              )}
 
-            {issueMode && (
-              <section className="mt-6 rounded-xl border border-[#D3E1EC] p-4">
-                <label className="font-montserrat text-[12px] font-semibold text-[#10233A]">Required comment</label>
-                <textarea value={issueComment} onChange={(event) => setIssueComment(event.target.value)} rows={4} className="mt-2 w-full resize-none rounded-lg border border-[#D3E1EC] p-3 font-montserrat text-[12px] outline-none focus:border-[#007EA7]" />
-                <button type="button" disabled={!issueComment.trim()} onClick={() => void reportIssue()} className="mt-3 h-9 w-full rounded-lg bg-[#007EA7] font-montserrat text-[12px] font-semibold text-white disabled:opacity-40">Send to OCR review</button>
-              </section>
-            )}
+              {issueMode && (
+                <section className="mt-6 rounded-xl border border-[#D3E1EC] p-4">
+                  <label className="font-montserrat text-[12px] font-semibold text-[#10233A]">Required comment</label>
+                  <textarea value={issueComment} onChange={(event) => setIssueComment(event.target.value)} rows={4} className="mt-2 w-full resize-none rounded-lg border border-[#D3E1EC] p-3 font-montserrat text-[12px] outline-none focus:border-[#007EA7]" />
+                  <button type="button" disabled={!issueComment.trim()} onClick={() => void reportIssue()} className="mt-3 h-9 w-full rounded-lg bg-[#007EA7] font-montserrat text-[12px] font-semibold text-white disabled:opacity-40">Send to OCR review</button>
+                </section>
+              )}
 
-            {originalForDuplicate && (
-              <button type="button" onClick={() => void onOpenDocument(originalForDuplicate)} className="mt-6 font-montserrat text-[12px] font-semibold text-[#007EA7]">Open original document</button>
-            )}
-          </div>
-          <footer className="space-y-3 border-t border-[#D3E1EC] px-6 py-5">
-            {uploadedStatus(selectedDocument) === 'Processed' && selectedDocument.company_id && (
-              <button type="button" onClick={() => void onOpenDocument(selectedDocument)} className="h-[42px] w-full rounded-lg bg-[#007EA7] font-montserrat text-[14px] font-semibold text-white">Open in organization</button>
-            )}
-            {!selectedDocument.company_id && (
-              <button type="button" onClick={() => setAssigningOrganization(true)} className="h-[42px] w-full rounded-lg border-2 border-[#D3E1EC] bg-white font-montserrat text-[14px] font-semibold text-[#007EA7]">Assign organization</button>
-            )}
-            <button type="button" onClick={() => setIssueMode(true)} className="flex h-[42px] w-full items-center justify-center gap-2 rounded-lg border-2 border-[#D3E1EC] bg-white font-montserrat text-[14px] font-semibold text-[#7288A3]"><AlertCircle size={16} />Report OCR issue</button>
-          </footer>
-        </aside>
+              {originalForDuplicate && (
+                <button type="button" onClick={() => void onOpenDocument(originalForDuplicate)} className="mt-6 font-montserrat text-[12px] font-semibold text-[#007EA7]">Open original document</button>
+              )}
+            </div>
+            <footer className="space-y-3 border-t border-[#D3E1EC] px-6 py-5">
+              {uploadedStatus(selectedDocument) === 'Processed' && selectedDocument.company_id && (
+                <button type="button" onClick={() => void onOpenDocument(selectedDocument)} className="h-[42px] w-full rounded-lg bg-[#007EA7] font-montserrat text-[14px] font-semibold text-white">Open in organization</button>
+              )}
+              {!selectedDocument.company_id && (
+                <button type="button" onClick={() => setAssigningOrganization(true)} className="h-[42px] w-full rounded-lg border-2 border-[#D3E1EC] bg-white font-montserrat text-[14px] font-semibold text-[#007EA7]">Assign organization</button>
+              )}
+              <button type="button" onClick={() => setIssueMode(true)} className="flex h-[42px] w-full items-center justify-center gap-2 rounded-lg border-2 border-[#D3E1EC] bg-white font-montserrat text-[14px] font-semibold text-[#7288A3]"><AlertCircle size={16} />Report OCR issue</button>
+            </footer>
+          </aside>
+        </>
       )}
     </div>
   );
