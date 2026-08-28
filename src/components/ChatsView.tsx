@@ -181,12 +181,11 @@ export default function ChatsView({
 
   return (
     <section
-      className="flex h-screen min-h-0 flex-col overflow-hidden bg-white py-14 font-montserrat"
-      style={{ paddingLeft: 'clamp(20px, 2vw, 32px)', paddingRight: 'clamp(20px, 2vw, 32px)' }}
+      className="relative flex h-screen min-h-0 flex-col gap-8 overflow-hidden bg-white px-4 py-14 font-montserrat sm:px-8 lg:px-[72px]"
     >
       <PageHeader title="Chats" />
 
-      <div className="mt-6 grid min-h-0 flex-1 grid-cols-[330px_minmax(0,1fr)] overflow-hidden rounded-xl border border-[#D3E1EC] bg-white">
+      <div className="grid min-h-0 flex-1 grid-cols-[330px_minmax(0,1fr)] overflow-hidden rounded-xl border border-[#D3E1EC] bg-white">
         <aside className="flex min-h-0 flex-col border-r border-[#E5EDF9] bg-[#FCFDFE]">
           <div className="border-b border-[#E5EDF9] p-4">
             <label className="flex h-9 items-center gap-2 rounded-lg border border-[#D3E1EC] bg-white px-3 focus-within:border-[#007EA7]">
