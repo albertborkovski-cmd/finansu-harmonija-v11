@@ -1287,7 +1287,7 @@ export default function DashboardView({
           aria-labelledby="dashboard-document-details-title"
         >
           <div className="flex w-full flex-col overflow-hidden">
-            <header className="flex min-h-20 flex-shrink-0 items-center justify-between gap-4 border-b border-[#D3E1EC] px-6 py-4">
+            <header className="flex min-h-20 flex-shrink-0 items-center gap-4 border-b border-[#D3E1EC] px-6 py-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-3">
                   <h2
@@ -1304,14 +1304,6 @@ export default function DashboardView({
                   Detailed document list across assigned organizations
                 </p>
               </div>
-              <button
-                type="button"
-                aria-label="Close document details"
-                onClick={() => setSelectedAnalyticsCategory(null)}
-                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-[#7288A3] transition-colors hover:bg-[#F2F7FC] hover:text-[#10233A]"
-              >
-                <X size={22} />
-              </button>
             </header>
 
             <div className="max-h-[520px] min-h-0 flex-1 overflow-auto px-6 py-5">
