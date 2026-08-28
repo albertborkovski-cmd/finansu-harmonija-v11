@@ -824,7 +824,7 @@ export default function DashboardView({
                 setDraggingFiles(false);
                 void uploadForOcr(Array.from(event.dataTransfer.files));
               }}
-              className={`flex h-[156px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-5 transition-colors ${draggingFiles ? 'border-[#007EA7] bg-[#F0F9FF]' : 'border-[#AFC3D2] bg-[#FCFEFF]'}`}
+              className={`flex h-[156px] w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-5 transition-colors ${draggingFiles ? 'border-[#007EA7] bg-[#E6F2F6]' : 'border-[#AFC3D2] bg-[#E6F2F6]'}`}
             >
               <Upload size={28} className="text-[#7288A3]" />
               <p className="text-center font-montserrat text-[13px] font-medium leading-5 text-[#7288A3]">
