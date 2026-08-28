@@ -23,6 +23,7 @@ type UploadedFilterKey = 'uploaded' | 'organization' | 'status' | 'sourceType' |
 
 const PAGE_SIZE = 50;
 const UNASSIGNED_TEST_DOCUMENT_ID = 'uploaded-document-unassigned-test';
+const DUPLICATE_TEST_DOCUMENT_ID = 'uploaded-document-duplicate-test';
 
 const UNASSIGNED_TEST_DOCUMENT: DbDocument = {
   id: UNASSIGNED_TEST_DOCUMENT_ID,
@@ -188,6 +189,27 @@ export default function UploadedDocumentsView({
     if (!hasUnassignedDocument && !hasTestDocument) {
       await supabase.from('documents').upsert({ ...UNASSIGNED_TEST_DOCUMENT }, { onConflict: 'id' });
       loadedDocuments = [UNASSIGNED_TEST_DOCUMENT, ...loadedDocuments];
+    }
+    const hasDuplicateTestDocument = loadedDocuments.some((document) => document.id === DUPLICATE_TEST_DOCUMENT_ID);
+    if (!hasDuplicateTestDocument) {
+      const duplicateSource = loadedDocuments.find((document) => (
+        document.id !== UNASSIGNED_TEST_DOCUMENT_ID &&
+        document.id !== DUPLICATE_TEST_DOCUMENT_ID &&
+        !document.status?.toLowerCase().includes('duplicate') &&
+        Boolean(document.company_id)
+      ));
+      if (duplicateSource) {
+        const duplicateTestDocument: DbDocument = {
+          ...duplicateSource,
+          id: DUPLICATE_TEST_DOCUMENT_ID,
+          status: 'Duplicate',
+          created_at: '2026-08-28T10:00:00.000Z',
+          created_by: 'duplicate-detection@meso.lt',
+          valid_form: 'A matching original document was detected.',
+        };
+        await supabase.from('documents').upsert({ ...duplicateTestDocument }, { onConflict: 'id' });
+        loadedDocuments = [duplicateTestDocument, ...loadedDocuments];
+      }
     }
     setDocuments(loadedDocuments);
     setOrganizations((companyResult.data as unknown as Company[] | null) ?? []);
