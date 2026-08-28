@@ -392,9 +392,13 @@ export default function UploadedDocumentsView({
   };
 
   const applyPendingFilters = () => {
+    const addedFilterKeys = pendingFilterKeys.filter((key) => !visibleFilterKeys.includes(key));
     visibleFilterKeys
       .filter((key) => !pendingFilterKeys.includes(key))
       .forEach(clearFilterValue);
+    if (addedFilterKeys.includes('uploaded')) {
+      setSelectedFilterKeys((current) => current.includes('uploaded') ? current : [...current, 'uploaded']);
+    }
     setVisibleFilterKeys(pendingFilterKeys);
     setShowFilters(false);
   };
