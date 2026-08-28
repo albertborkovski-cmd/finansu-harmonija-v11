@@ -1,0 +1,451 @@
+import { useEffect, useMemo, useState } from 'react';
+import { AlertCircle, ArrowLeft, ArrowRight, ChevronDown, FileText, Search } from 'lucide-react';
+import { PageHeader } from './PageHeader';
+import { supabase, type Company, type DbDocument } from '../lib/supabase';
+
+type UploadedStatus =
+  | 'Processing'
+  | 'Processed'
+  | 'Organization not identified'
+  | 'Rejected'
+  | 'Exception'
+  | 'Duplicate'
+  | 'Not document';
+
+type StatusGroup = 'All' | 'Processing' | 'Needs attention' | 'Processed';
+
+const PAGE_SIZE = 50;
+
+const statusColors: Record<UploadedStatus, string> = {
+  Processing: 'bg-[#FFF7E1] text-[#B67800]',
+  Processed: 'bg-[#EAF8F3] text-[#008A6A]',
+  'Organization not identified': 'bg-[#FFF0F1] text-[#D64545]',
+  Rejected: 'bg-[#FFF0F1] text-[#D64545]',
+  Exception: 'bg-[#FFF0F1] text-[#D64545]',
+  Duplicate: 'bg-[#F2EEFF] text-[#7452B8]',
+  'Not document': 'bg-[#EEF3F7] text-[#5F748C]',
+};
+
+function uploadedTimestamp(document: DbDocument) {
+  const created = Date.parse(document.created_at || '');
+  if (Number.isFinite(created)) return created;
+  const parts = (document.receive_date || '').match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+  return parts
+    ? new Date(Number(parts[3]), Number(parts[2]) - 1, Number(parts[1])).getTime()
+    : 0;
+}
+
+function displayUploadedDate(document: DbDocument) {
+  const timestamp = uploadedTimestamp(document);
+  if (!timestamp) return document.receive_date || '—';
+  return new Intl.DateTimeFormat('en-GB', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(timestamp));
+}
+
+function uploadedStatus(document: DbDocument): UploadedStatus {
+  const raw = (document.status || '').trim().toLowerCase();
+  if (raw === 'rejected') return 'Rejected';
+  if (raw === 'exception' || raw === 'exceptional') return 'Exception';
+  if (raw.includes('duplicate') || raw.includes('dublicate')) return 'Duplicate';
+  if (raw === 'not document' || raw === 'not documented') return 'Not document';
+  if (!document.company_id) return 'Organization not identified';
+  if (['paid', 'accepted', 'processed', 'completed', 'transferred', 'approved'].includes(raw)) {
+    return 'Processed';
+  }
+  return 'Processing';
+}
+
+function statusGroup(status: UploadedStatus): StatusGroup {
+  if (status === 'Processing') return 'Processing';
+  if (status === 'Processed') return 'Processed';
+  return 'Needs attention';
+}
+
+function statusReason(document: DbDocument, status: UploadedStatus) {
+  if (status === 'Processed') return 'Initial processing completed and sent to Organization Documents.';
+  if (status === 'Organization not identified') return 'The organization could not be identified during intake.';
+  if (status === 'Duplicate') return 'A matching document already exists.';
+  if (status === 'Rejected') return document.valid_form || 'The document failed intake validation.';
+  if (status === 'Exception') return document.valid_form || 'OCR or integration processing requires review.';
+  if (status === 'Not document') return 'The uploaded file was not recognized as a document.';
+  return 'OCR extraction, analysis or validation is in progress.';
+}
+
+function sourceValue(document: DbDocument) {
+  return document.created_by || document.source || 'Unknown source';
+}
+
+function isUnresolved(status: UploadedStatus) {
+  return status === 'Processing' || statusGroup(status) === 'Needs attention';
+}
+
+export default function UploadedDocumentsView({
+  onOpenDocument,
+}: {
+  onOpenDocument: (document: DbDocument) => void | Promise<void>;
+}) {
+  const [documents, setDocuments] = useState<DbDocument[]>([]);
+  const [organizations, setOrganizations] = useState<Company[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [activeGroup, setActiveGroup] = useState<StatusGroup>('All');
+  const [showFilters, setShowFilters] = useState(false);
+  const [dateFilter, setDateFilter] = useState('30');
+  const [documentFilter, setDocumentFilter] = useState('');
+  const [organizationFilter, setOrganizationFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [sourceTypeFilter, setSourceTypeFilter] = useState('');
+  const [sourceValueFilter, setSourceValueFilter] = useState('');
+  const [selectedDocument, setSelectedDocument] = useState<DbDocument | null>(null);
+  const [assigningOrganization, setAssigningOrganization] = useState(false);
+  const [organizationSearch, setOrganizationSearch] = useState('');
+  const [issueMode, setIssueMode] = useState(false);
+  const [issueComment, setIssueComment] = useState('');
+  const [notice, setNotice] = useState('');
+  const [page, setPage] = useState(1);
+
+  const loadData = async () => {
+    setLoading(true);
+    const [documentResult, companyResult] = await Promise.all([
+      supabase.from('documents').select('*'),
+      supabase.from('companies').select('*'),
+    ]);
+    setDocuments((documentResult.data as unknown as DbDocument[] | null) ?? []);
+    setOrganizations((companyResult.data as unknown as Company[] | null) ?? []);
+    setLoading(false);
+  };
+
+  useEffect(() => {
+    void loadData();
+  }, []);
+
+  const organizationNames = useMemo(
+    () => new Map(organizations.map((organization) => [organization.id, organization.name])),
+    [organizations],
+  );
+
+  const filteredDocuments = useMemo(() => {
+    const cutoff = dateFilter === 'all'
+      ? 0
+      : Date.now() - Number(dateFilter || 30) * 24 * 60 * 60 * 1000;
+    const normalizedDocument = documentFilter.trim().toLowerCase();
+    const normalizedOrganization = organizationFilter.trim().toLowerCase();
+    const normalizedSourceValue = sourceValueFilter.trim().toLowerCase();
+
+    return [...documents]
+      .sort((left, right) => uploadedTimestamp(right) - uploadedTimestamp(left))
+      .filter((document) => {
+        const status = uploadedStatus(document);
+        const group = statusGroup(status);
+        if (activeGroup !== 'All' && group !== activeGroup) return false;
+        if (!isUnresolved(status) && cutoff && uploadedTimestamp(document) < cutoff) return false;
+        if (normalizedDocument && !`${document.file_case} ${document.number}`.toLowerCase().includes(normalizedDocument)) return false;
+        const organizationName = organizationNames.get(document.company_id || '') || 'Organization not identified';
+        if (normalizedOrganization && !organizationName.toLowerCase().includes(normalizedOrganization)) return false;
+        if (statusFilter && status !== statusFilter) return false;
+        if (sourceTypeFilter && (document.source || '').toLowerCase() !== sourceTypeFilter.toLowerCase()) return false;
+        if (normalizedSourceValue && !sourceValue(document).toLowerCase().includes(normalizedSourceValue)) return false;
+        return true;
+      });
+  }, [activeGroup, dateFilter, documentFilter, documents, organizationFilter, organizationNames, sourceTypeFilter, sourceValueFilter, statusFilter]);
+
+  useEffect(() => setPage(1), [activeGroup, dateFilter, documentFilter, organizationFilter, statusFilter, sourceTypeFilter, sourceValueFilter]);
+
+  const pageCount = Math.max(1, Math.ceil(filteredDocuments.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount);
+  const pageDocuments = filteredDocuments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pageStart = filteredDocuments.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const pageEnd = Math.min(safePage * PAGE_SIZE, filteredDocuments.length);
+  const sourceTypes = [...new Set(documents.map((document) => document.source).filter(Boolean))];
+  const assignmentOptions = organizations.filter((organization) => {
+    const query = organizationSearch.trim().toLowerCase();
+    return !query || `${organization.name} ${organization.company_code || ''}`.toLowerCase().includes(query);
+  });
+
+  const clearFilters = () => {
+    setDateFilter('30');
+    setDocumentFilter('');
+    setOrganizationFilter('');
+    setStatusFilter('');
+    setSourceTypeFilter('');
+    setSourceValueFilter('');
+    setActiveGroup('All');
+  };
+
+  const assignOrganization = async (organization: Company) => {
+    if (!selectedDocument) return;
+    await supabase.from('documents').upsert(
+      { ...selectedDocument, company_id: organization.id },
+      { onConflict: 'id' },
+    );
+    const updated = { ...selectedDocument, company_id: organization.id };
+    setDocuments((current) => current.map((document) => document.id === updated.id ? updated : document));
+    setSelectedDocument(updated);
+    setAssigningOrganization(false);
+    setOrganizationSearch('');
+    setNotice(`Assigned to ${organization.name}.`);
+  };
+
+  const reportIssue = async () => {
+    if (!selectedDocument || !issueComment.trim()) return;
+    const updated = {
+      ...selectedDocument,
+      status: 'Exception',
+      valid_form: `OCR issue: ${issueComment.trim()}`,
+    };
+    await supabase.from('documents').upsert(updated, { onConflict: 'id' });
+    const historyKey = `finansu-harmonija:v11:ocr-issue-thread:${selectedDocument.id}`;
+    const currentHistory = JSON.parse(window.localStorage.getItem(historyKey) || '[]') as unknown[];
+    window.localStorage.setItem(historyKey, JSON.stringify([
+      ...currentHistory,
+      { comment: issueComment.trim(), createdAt: new Date().toISOString(), destination: 'MESO Worker / OCR review' },
+    ]));
+    setDocuments((current) => current.map((document) => document.id === updated.id ? updated : document));
+    setSelectedDocument(updated);
+    setIssueComment('');
+    setIssueMode(false);
+    setNotice('OCR issue sent to MESO Worker for review.');
+  };
+
+  const originalForDuplicate = selectedDocument && uploadedStatus(selectedDocument) === 'Duplicate'
+    ? documents.find((document) => document.id !== selectedDocument.id && (
+        (selectedDocument.number && document.number === selectedDocument.number) ||
+        (selectedDocument.file_case && document.file_case === selectedDocument.file_case)
+      ))
+    : undefined;
+
+  return (
+    <div className="flex min-h-full min-w-0 flex-col gap-6 bg-white px-8 py-14">
+      <PageHeader title="Uploaded documents" />
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Uploaded document groups">
+          {(['All', 'Processing', 'Needs attention', 'Processed'] as StatusGroup[]).map((group) => (
+            <button
+              key={group}
+              type="button"
+              role="tab"
+              aria-selected={activeGroup === group}
+              onClick={() => setActiveGroup(group)}
+              className={`flex h-9 items-center rounded-lg px-4 font-montserrat text-[13px] font-semibold transition-colors ${activeGroup === group ? 'bg-[#007EA7] text-white' : 'bg-[#EEF5FA] text-[#7288A3] hover:bg-[#E2EDF4]'}`}
+            >
+              {group}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setShowFilters((current) => !current)}
+            className="flex h-9 items-center gap-2 rounded-lg bg-[#E5EDF9] px-4 font-montserrat text-[13px] font-semibold text-[#7288A3]"
+          >
+            Add filters
+            <ChevronDown size={15} className={showFilters ? 'rotate-180' : ''} />
+          </button>
+          <button type="button" onClick={clearFilters} className="h-9 font-montserrat text-[12px] font-semibold text-[#007EA7]">
+            Clear filters
+          </button>
+        </div>
+      </div>
+
+      {showFilters && (
+        <section className="grid grid-cols-1 gap-3 rounded-xl border border-[#D3E1EC] bg-[#F8FDFF] p-4 md:grid-cols-3 xl:grid-cols-6">
+          <label className="flex flex-col gap-1.5">
+            <span className="font-montserrat text-[11px] font-semibold text-[#7288A3]">Uploaded date</span>
+            <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="h-9 rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[12px] text-[#10233A]">
+              <option value="30">Last 30 days</option>
+              <option value="90">Last 90 days</option>
+              <option value="365">Last 12 months</option>
+              <option value="all">All time</option>
+            </select>
+          </label>
+          {[
+            ['Document', documentFilter, setDocumentFilter, 'File name or number'],
+            ['Organization', organizationFilter, setOrganizationFilter, 'Name or company code'],
+            ['Source value', sourceValueFilter, setSourceValueFilter, 'Email or user'],
+          ].map(([label, value, setter, placeholder]) => (
+            <label key={String(label)} className="flex flex-col gap-1.5">
+              <span className="font-montserrat text-[11px] font-semibold text-[#7288A3]">{String(label)}</span>
+              <input value={String(value)} onChange={(event) => (setter as (value: string) => void)(event.target.value)} placeholder={String(placeholder)} className="h-9 rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[12px] text-[#10233A] outline-none focus:border-[#007EA7]" />
+            </label>
+          ))}
+          <label className="flex flex-col gap-1.5">
+            <span className="font-montserrat text-[11px] font-semibold text-[#7288A3]">Status</span>
+            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-9 rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[12px] text-[#10233A]">
+              <option value="">All statuses</option>
+              {Object.keys(statusColors).map((status) => <option key={status} value={status}>{status}</option>)}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5">
+            <span className="font-montserrat text-[11px] font-semibold text-[#7288A3]">Source type</span>
+            <select value={sourceTypeFilter} onChange={(event) => setSourceTypeFilter(event.target.value)} className="h-9 rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[12px] text-[#10233A]">
+              <option value="">All sources</option>
+              {sourceTypes.map((source) => <option key={source} value={source}>{source}</option>)}
+            </select>
+          </label>
+        </section>
+      )}
+
+      {notice && <div className="rounded-lg bg-[#EAF8F3] px-4 py-2 font-montserrat text-[12px] font-medium text-[#008A6A]">{notice}</div>}
+
+      <section className="min-w-0 overflow-hidden rounded-xl border border-[#D3E1EC] bg-white">
+        <div className="grid min-w-[760px] grid-cols-[minmax(260px,1.4fr)_minmax(220px,1fr)_minmax(250px,1fr)_170px] border-b border-[#D3E1EC] bg-white px-5 py-3">
+          {['Document', 'Organization', 'Status', 'Uploaded'].map((column) => (
+            <span key={column} className="font-montserrat text-[12px] font-semibold text-[#10233A]">{column}</span>
+          ))}
+        </div>
+        <div className="overflow-x-auto">
+          {loading ? (
+            <div className="flex min-h-44 items-center justify-center font-montserrat text-[13px] text-[#7288A3]">Loading uploaded documents…</div>
+          ) : pageDocuments.length === 0 ? (
+            <div className="flex min-h-44 flex-col items-center justify-center gap-2 text-center">
+              <FileText size={28} className="text-[#A1B6C6]" />
+              <span className="font-montserrat text-[13px] font-semibold text-[#10233A]">No uploaded documents found</span>
+            </div>
+          ) : pageDocuments.map((document, index) => {
+            const status = uploadedStatus(document);
+            const organizationName = organizationNames.get(document.company_id || '');
+            const isSelected = selectedDocument?.id === document.id;
+            return (
+              <div
+                key={document.id}
+                role="row"
+                tabIndex={0}
+                onClick={() => {
+                  setSelectedDocument(isSelected ? null : document);
+                  setAssigningOrganization(false);
+                  setIssueMode(false);
+                  setNotice('');
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') setSelectedDocument(isSelected ? null : document);
+                }}
+                className={`grid min-h-[68px] min-w-[760px] cursor-pointer grid-cols-[minmax(260px,1.4fr)_minmax(220px,1fr)_minmax(250px,1fr)_170px] items-center px-5 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#EEF7FA]'}`}
+              >
+                <div className="min-w-0 pr-5">
+                  <a
+                    href={document.image_url || '#'}
+                    target={document.image_url ? '_blank' : undefined}
+                    rel={document.image_url ? 'noreferrer' : undefined}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      if (!document.image_url) {
+                        event.preventDefault();
+                        setSelectedDocument(document);
+                        setNotice('The original file preview is not available for this test record.');
+                      }
+                    }}
+                    className="block max-w-full truncate text-left font-montserrat text-[12px] font-semibold text-[#007EA7]"
+                    title={document.file_case || document.number || document.id}
+                  >
+                    {document.file_case || document.number || document.id}
+                  </a>
+                  <span className="mt-1 block truncate font-montserrat text-[11px] font-medium text-[#7288A3]">{sourceValue(document)}</span>
+                </div>
+                <div className="min-w-0 pr-5">
+                  {organizationName ? (
+                    <span className="block truncate font-montserrat text-[12px] font-medium text-[#10233A]">{organizationName}</span>
+                  ) : (
+                    <>
+                      <span className="block font-montserrat text-[12px] font-medium text-[#D64545]">Organization not identified</span>
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          setSelectedDocument(document);
+                          setAssigningOrganization(true);
+                        }}
+                        className="mt-1 font-montserrat text-[11px] font-semibold text-[#007EA7]"
+                      >
+                        Assign organization
+                      </button>
+                    </>
+                  )}
+                </div>
+                <div className="min-w-0 pr-5">
+                  <span className={`inline-flex rounded-full px-2.5 py-1 font-montserrat text-[10px] font-semibold ${statusColors[status]}`}>{status}</span>
+                  <span className="mt-1 block truncate font-montserrat text-[11px] font-medium text-[#7288A3]" title={statusReason(document, status)}>{statusReason(document, status)}</span>
+                </div>
+                <span className="font-montserrat text-[11px] font-medium text-[#10233A]">{displayUploadedDate(document)}</span>
+              </div>
+            );
+          })}
+        </div>
+        <footer className="flex min-h-14 items-center justify-end gap-4 border-t border-[#D3E1EC] px-5">
+          <span className="font-montserrat text-[12px] font-medium text-[#7288A3]">{pageStart}–{pageEnd} of {filteredDocuments.length}</span>
+          <button type="button" aria-label="Previous page" disabled={safePage <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D3E1EC] text-[#7288A3] disabled:opacity-35"><ArrowLeft size={15} /></button>
+          <button type="button" aria-label="Next page" disabled={safePage >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D3E1EC] text-[#7288A3] disabled:opacity-35"><ArrowRight size={15} /></button>
+        </footer>
+      </section>
+
+      {selectedDocument && (
+        <aside className="fixed bottom-0 right-0 top-0 z-[70] flex w-[390px] max-w-[calc(100vw-24px)] flex-col border-l border-[#D3E1EC] bg-white shadow-[-12px_0_32px_rgba(16,35,58,0.12)]">
+          <div className="border-b border-[#D3E1EC] px-6 py-5">
+            <h2 className="truncate font-montserrat text-[18px] font-semibold text-[#10233A]">{selectedDocument.file_case || selectedDocument.number || selectedDocument.id}</h2>
+            <p className="mt-1 font-montserrat text-[11px] font-medium text-[#7288A3]">Click the selected row again to close this panel.</p>
+          </div>
+          <div className="flex-1 overflow-y-auto px-6 py-5">
+            <dl className="space-y-4">
+              {[
+                ['Status', uploadedStatus(selectedDocument)],
+                ['Reason', statusReason(selectedDocument, uploadedStatus(selectedDocument))],
+                ['Organization', organizationNames.get(selectedDocument.company_id || '') || 'Organization not identified'],
+                ['Source', selectedDocument.source || '—'],
+                ['Source value', sourceValue(selectedDocument)],
+                ['Uploaded', displayUploadedDate(selectedDocument)],
+                ['Processed', uploadedStatus(selectedDocument) === 'Processed' ? displayUploadedDate(selectedDocument) : '—'],
+              ].map(([label, value]) => (
+                <div key={label}>
+                  <dt className="font-montserrat text-[11px] font-semibold text-[#7288A3]">{label}</dt>
+                  <dd className="mt-1 whitespace-normal font-montserrat text-[13px] font-medium leading-5 text-[#10233A]">{value}</dd>
+                </div>
+              ))}
+            </dl>
+
+            {assigningOrganization && (
+              <section className="mt-6 rounded-xl border border-[#D3E1EC] p-4">
+                <label className="relative block">
+                  <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7288A3]" />
+                  <input value={organizationSearch} onChange={(event) => setOrganizationSearch(event.target.value)} placeholder="Search name or company code" className="h-9 w-full rounded-lg border border-[#D3E1EC] pl-9 pr-3 font-montserrat text-[12px] outline-none focus:border-[#007EA7]" />
+                </label>
+                <div className="mt-3 max-h-56 overflow-y-auto">
+                  {assignmentOptions.map((organization) => (
+                    <button key={organization.id} type="button" onClick={() => void assignOrganization(organization)} className="flex w-full flex-col rounded-lg px-3 py-2 text-left hover:bg-[#EEF7FA]">
+                      <span className="font-montserrat text-[12px] font-semibold text-[#10233A]">{organization.name}</span>
+                      <span className="font-montserrat text-[11px] text-[#7288A3]">{organization.company_code || 'No company code'}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {issueMode && (
+              <section className="mt-6 rounded-xl border border-[#D3E1EC] p-4">
+                <label className="font-montserrat text-[12px] font-semibold text-[#10233A]">Required comment</label>
+                <textarea value={issueComment} onChange={(event) => setIssueComment(event.target.value)} rows={4} className="mt-2 w-full resize-none rounded-lg border border-[#D3E1EC] p-3 font-montserrat text-[12px] outline-none focus:border-[#007EA7]" />
+                <button type="button" disabled={!issueComment.trim()} onClick={() => void reportIssue()} className="mt-3 h-9 w-full rounded-lg bg-[#007EA7] font-montserrat text-[12px] font-semibold text-white disabled:opacity-40">Send to OCR review</button>
+              </section>
+            )}
+
+            {originalForDuplicate && (
+              <button type="button" onClick={() => void onOpenDocument(originalForDuplicate)} className="mt-6 font-montserrat text-[12px] font-semibold text-[#007EA7]">Open original document</button>
+            )}
+          </div>
+          <footer className="space-y-3 border-t border-[#D3E1EC] px-6 py-5">
+            {uploadedStatus(selectedDocument) === 'Processed' && selectedDocument.company_id && (
+              <button type="button" onClick={() => void onOpenDocument(selectedDocument)} className="h-[42px] w-full rounded-lg bg-[#007EA7] font-montserrat text-[14px] font-semibold text-white">Open in organization</button>
+            )}
+            {!selectedDocument.company_id && (
+              <button type="button" onClick={() => setAssigningOrganization(true)} className="h-[42px] w-full rounded-lg border-2 border-[#D3E1EC] bg-white font-montserrat text-[14px] font-semibold text-[#007EA7]">Assign organization</button>
+            )}
+            <button type="button" onClick={() => setIssueMode(true)} className="flex h-[42px] w-full items-center justify-center gap-2 rounded-lg border-2 border-[#D3E1EC] bg-white font-montserrat text-[14px] font-semibold text-[#7288A3]"><AlertCircle size={16} />Report OCR issue</button>
+          </footer>
+        </aside>
+      )}
+    </div>
+  );
+}

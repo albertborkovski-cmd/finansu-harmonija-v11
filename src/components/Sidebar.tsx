@@ -18,6 +18,7 @@ import {
   Files,
   ArrowLeft,
   ClipboardCheck,
+  FileUp,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -38,6 +39,7 @@ interface SubMenuItem {
 
 const mainMenuItems = [
   { id: "global-dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "uploaded-documents", label: "Uploaded documents", icon: FileUp },
   { id: "dashboard", label: "Companies", icon: Home },
   { id: "messages", label: "Chats", icon: MessageSquare },
   { id: "notifications", label: "Notifications", icon: Bell },
@@ -223,7 +225,7 @@ export default function Sidebar({
         item.id === "settings-analytics"
           ? visibleMainMenuIds.includes("settings") && canViewMenu(item.id)
           : visibleMainMenuIds.includes(
-              item.id === "global-dashboard" ? "dashboard" : item.id,
+              item.id === "global-dashboard" || item.id === "uploaded-documents" ? "dashboard" : item.id,
             ),
       );
 

@@ -37,6 +37,7 @@ export const ROLE_ACCESS_TREE: RoleAccessNode[] = [
   {
     id: 'module:companies', label: 'Dashboard & Companies', module: 'companies', children: [
       { id: 'global-dashboard', label: 'Dashboard', module: 'companies' },
+      { id: 'uploaded-documents', label: 'Uploaded documents', module: 'companies' },
       { id: 'dashboard', label: 'Companies', module: 'companies' },
     ],
   },
@@ -161,7 +162,7 @@ export function isSystemAdministratorRole(roleName?: string): boolean {
 }
 
 export function moduleForMenu(menu: string): AppModuleId | null {
-  if (menu === 'dashboard' || menu === 'global-dashboard') return 'companies';
+  if (menu === 'dashboard' || menu === 'global-dashboard' || menu === 'uploaded-documents') return 'companies';
   if (menu === 'messages') return 'chats';
   if (menu === 'notifications') return 'notifications';
   if (menu === 'settings' || menu.startsWith('settings-')) return 'settings';

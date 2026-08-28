@@ -9,6 +9,7 @@ import ProfileSettings from "./ProfileSettings";
 import Companies from "./Companies";
 import CompanyDetail from "./CompanyDetail";
 import DashboardView from "./DashboardView";
+import UploadedDocumentsView from "./UploadedDocumentsView";
 import OcrView from "./OcrView";
 import AllDocumentsView from "./AllDocumentsView";
 import OcrProcessedDocumentsView from "./OcrProcessedDocumentsView";
@@ -40,7 +41,7 @@ import AutomationProcessDetailView, {
 import OcrContextFilters from "./OcrContextFilters";
 import SettingsUserAnalyticsView from "./SettingsUserAnalyticsView";
 import OcrReviewView from "./OcrReviewView";
-import { supabase, type Company } from "../lib/supabase";
+import { supabase, type Company, type DbDocument } from "../lib/supabase";
 import { usePersistentState } from "../hooks/usePersistentState";
 import {
   APP_MODULES,
@@ -57,7 +58,7 @@ interface DashboardProps {
 }
 
 const MENU_FALLBACK_ORDER = [
-  "global-dashboard", "dashboard", "messages", "notifications",
+  "global-dashboard", "uploaded-documents", "dashboard", "messages", "notifications",
   "settings-internal-roles", "settings-internal-users",
   "settings-external-roles", "settings-external-users",
   "settings-organizations", "settings-counterparties", "settings-general-ledger",
@@ -273,6 +274,15 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
     setSelectedCompany(company);
   };
 
+  const openDocumentInOrganization = async (document: DbDocument) => {
+    if (!document.company_id) return;
+    const { data } = await supabase.from("companies").select("*");
+    const company = (data as unknown as Company[] | null)?.find(
+      (candidate) => candidate.id === document.company_id,
+    );
+    if (company) openCompany(company, "documents", document.id);
+  };
+
   const completeWorkspaceTask = async (task: WorkspaceTask) => {
     const companyName = task.fields.companyName.trim();
     const { data: companyRows } = await supabase.from("companies").select("*");
@@ -447,16 +457,11 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
           allCompanies
           roleNames={session.roleNames}
           access={session.access}
-          onOpenDocument={async (document) => {
-            if (!document.company_id) return;
-            const { data } = await supabase.from("companies").select("*");
-            const company = (data as unknown as Company[] | null)?.find(
-              (candidate) => candidate.id === document.company_id,
-            );
-            if (company) openCompany(company, "documents", document.id);
-          }}
+          onOpenDocument={openDocumentInOrganization}
         />
       );
+    if (activeMenu === "uploaded-documents")
+      return <UploadedDocumentsView onOpenDocument={openDocumentInOrganization} />;
     if (activeMenu === "messages")
       return <ChatsView currentUserName={currentUserName} conversation={selectedChat} />;
     if (activeMenu === "notifications") return <NotificationsView />;
