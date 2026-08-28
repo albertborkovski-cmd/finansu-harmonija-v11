@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Info, Copy, RefreshCw, CheckCircle, XCircle, AlertCircle, HelpCircle, Upload, BarChart2, LineChart, PieChart, Settings, X, Check, ArrowRight, FileText } from 'lucide-react';
+import { Info, Copy, RefreshCw, CheckCircle, AlertCircle, Upload, BarChart2, LineChart, PieChart, Settings, X, Check, ArrowRight, FileText } from 'lucide-react';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
 import { usePersistentState } from '../hooks/usePersistentState';
 import type { AccessMap } from '../lib/accessControl';
@@ -664,15 +664,6 @@ export default function DashboardView({
   const expenseData = globalStats.expenseByYear[activeYear3] ?? Array(12).fill(0);
   const revenueData = globalStats.incomeByYear[activeYear5] ?? Array(12).fill(0);
   const expData6 = globalStats.expenseByYear[activeYear6] ?? Array(12).fill(0);
-  const statusCount = (...statuses: string[]) => statuses.reduce(
-    (total, status) => total + (globalStats.statusCounts[status.toLowerCase()] ?? 0),
-    0,
-  );
-  const inProcessCount = statusCount('Submitted', 'Pending', 'Draft', 'In progress');
-  const acceptedCount = statusCount('Paid', 'Accepted', 'Processed', 'Completed', 'Transferred');
-  const rejectedCount = statusCount('Rejected');
-  const exceptionalCount = statusCount('Overdue', 'Exceptional', 'Exception');
-  const needsInfoCount = statusCount('Needs info', 'Provide Additional');
   const analyticsDocuments = {
     processing: dashboardDocuments.filter(
       (document) => documentAnalyticsCategory(document) === 'processing',
@@ -842,30 +833,6 @@ export default function DashboardView({
                 }}
               />
             )}
-
-            {/* Status row */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              <div className="flex items-center gap-1.5 rounded-lg bg-[#FFF8E8] px-3 py-2">
-                <RefreshCw size={14} className="text-[#EEB648]" />
-                <span className="font-montserrat font-medium text-[14px] leading-5 text-[#10233A]">In process: <strong>{inProcessCount}</strong></span>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-lg bg-[#EAF7F3] px-3 py-2">
-                <CheckCircle size={14} className="text-[#01BF92]" />
-                <span className="font-montserrat font-medium text-[14px] leading-5 text-[#7288A3]">Accept: {acceptedCount}</span>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-lg bg-[#FFF0F1] px-3 py-2">
-                <XCircle size={14} className="text-[#D90310]" />
-                <span className="font-montserrat font-medium text-[14px] leading-5 text-[#7288A3]">Reject: {rejectedCount}</span>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-lg bg-[#FFF1E8] px-3 py-2">
-                <AlertCircle size={14} className="text-[#FF6200]" />
-                <span className="font-montserrat font-medium text-[14px] leading-5 text-[#7288A3]">Exceptional: {exceptionalCount}</span>
-              </div>
-              <div className="flex items-center gap-1.5 rounded-lg bg-[#EAF4FB] px-3 py-2">
-                <HelpCircle size={14} className="text-[#007EA7]" />
-                <span className="font-montserrat font-medium text-[14px] leading-5 text-[#7288A3]">Needs info: {needsInfoCount}</span>
-              </div>
-            </div>
           </Card>
 
           {allCompanies && (
@@ -900,22 +867,24 @@ export default function DashboardView({
                     background: '#FFF0F1',
                   },
                 ].map((item) => (
-                  <div key={item.key} className="relative flex min-h-[174px] flex-col px-5 pb-4 pt-5">
-                    <div className="flex items-start gap-4">
+                  <div key={item.key} className="relative flex min-h-[164px] flex-col px-5 pb-4 pt-5">
+                    <div className="flex items-center gap-3">
                       <span
-                        className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full"
+                        className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full"
                         style={{ color: item.color, backgroundColor: item.background }}
                       >
                         {item.icon}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <h2 className="font-montserrat text-[15px] font-semibold leading-5 text-[#10233A]">
-                          {item.title}
-                        </h2>
-                        <div className="mt-1 font-montserrat text-[28px] font-semibold leading-8 text-[#10233A]">
-                          {item.count}
+                        <div className="flex items-center justify-between gap-3">
+                          <h2 className="truncate font-montserrat text-[15px] font-semibold leading-5 text-[#10233A]">
+                            {item.title}
+                          </h2>
+                          <span className="flex-shrink-0 font-montserrat text-[28px] font-semibold leading-8 text-[#10233A]">
+                            {item.count}
+                          </span>
                         </div>
-                        <p className="mt-1 font-montserrat text-[12px] font-medium leading-5 text-[#7288A3]">
+                        <p className="mt-1 truncate font-montserrat text-[12px] font-medium leading-5 text-[#7288A3]" title={item.description}>
                           {item.description}
                         </p>
                       </div>
@@ -923,7 +892,7 @@ export default function DashboardView({
                     <button
                       type="button"
                       onClick={() => setSelectedAnalyticsCategory(item.key)}
-                      className="mt-auto flex h-9 items-center justify-end gap-2 border-t border-[#E1EBF2] pt-3 font-montserrat text-[12px] font-semibold text-[#007EA7] transition-colors hover:text-[#006B8E]"
+                      className="mt-auto flex h-10 items-center justify-between gap-2 border-t border-[#E1EBF2] pt-3 font-montserrat text-[12px] font-semibold text-[#007EA7] transition-colors hover:text-[#006B8E]"
                     >
                       View all documents
                       <ArrowRight size={16} />
