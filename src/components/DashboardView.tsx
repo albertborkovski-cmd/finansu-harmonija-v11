@@ -1,24 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Info, Copy, RefreshCw, CheckCircle, AlertCircle, Upload, BarChart2, LineChart, PieChart, Settings, X, Check, ArrowRight, FileText } from 'lucide-react';
+import { Info, Copy, RefreshCw, CheckCircle, AlertCircle, Upload, BarChart2, LineChart, PieChart, Settings, ArrowRight, FileText } from 'lucide-react';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
-import { usePersistentState } from '../hooks/usePersistentState';
 import type { AccessMap } from '../lib/accessControl';
 import { PageHeader } from './PageHeader';
 import CompanyBreadcrumb from './CompanyBreadcrumb';
-
-type OcrAdditionalInformation = {
-  departmentCode: string;
-  object: string;
-  project: string;
-  costCenter: string;
-  glAccount: string;
-  accountablePerson: string;
-  productGroup: string;
-  vatClassifier: string;
-  source: string;
-  detailedSplitting: boolean;
-  duplicatesAccepted: boolean;
-};
 
 type DashboardAnalyticsCategory = 'processing' | 'processed' | 'attention';
 type DashboardAnalyticsSelection = DashboardAnalyticsCategory | 'all';
@@ -61,44 +46,6 @@ function dashboardDocumentTimestamp(document: DbDocument): number {
   const dateParts = (document.receive_date || '').match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
   if (!dateParts) return 0;
   return new Date(Number(dateParts[3]), Number(dateParts[2]) - 1, Number(dateParts[1])).getTime();
-}
-
-const EMPTY_OCR_ADDITIONAL_INFORMATION: OcrAdditionalInformation = {
-  departmentCode: '',
-  object: '',
-  project: '',
-  costCenter: '',
-  glAccount: '',
-  accountablePerson: '',
-  productGroup: '',
-  vatClassifier: '',
-  source: '',
-  detailedSplitting: false,
-  duplicatesAccepted: false,
-};
-
-function AdditionalInformationField({
-  label,
-  value,
-  placeholder,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  placeholder: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <label className="flex min-w-0 flex-col gap-2">
-      <span className="font-montserrat text-[13px] font-semibold leading-5 text-[#10233A]">{label}</span>
-      <input
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        className="h-[38px] w-full rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[13px] font-medium text-[#10233A] outline-none transition-colors placeholder:text-[#A1B6C6] focus:border-[#007EA7]"
-      />
-    </label>
-  );
 }
 
 // ── SVG Line Chart ──────────────────────────────────────────────────────────
@@ -390,45 +337,6 @@ export default function DashboardView({
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [uploadFeedback, setUploadFeedback] = useState('');
   const uploadInputRef = useRef<HTMLInputElement>(null);
-  const additionalInformationStorageKey = `finansu-harmonija:v11:dashboard:ocr-additional-information:${companyId ?? (allCompanies ? 'all-companies' : clientName ?? 'dashboard')}`;
-  const [additionalInformation, setAdditionalInformation] = usePersistentState<OcrAdditionalInformation>(
-    additionalInformationStorageKey,
-    EMPTY_OCR_ADDITIONAL_INFORMATION,
-  );
-  const [additionalInformationDraft, setAdditionalInformationDraft] = useState<OcrAdditionalInformation>(additionalInformation);
-  const [showAdditionalInformation, setShowAdditionalInformation] = useState(false);
-
-  const updateAdditionalInformationDraft = <K extends keyof OcrAdditionalInformation,>(
-    key: K,
-    value: OcrAdditionalInformation[K],
-  ) => {
-    setAdditionalInformationDraft((current) => ({ ...current, [key]: value }));
-  };
-
-  useEffect(() => {
-    const isTypingTarget = (target: EventTarget | null) => {
-      const element = target as HTMLElement | null;
-      return Boolean(
-        element?.matches('input, textarea, select, [contenteditable="true"]'),
-      );
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.code === 'Escape' && showAdditionalInformation) {
-        setShowAdditionalInformation(false);
-        return;
-      }
-      if (isTypingTarget(event.target)) return;
-      if (event.code === 'KeyP' && event.altKey && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault();
-        setAdditionalInformationDraft(additionalInformation);
-        setShowAdditionalInformation(true);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [additionalInformation, showAdditionalInformation]);
 
   const refreshGlobalStats = useCallback(async () => {
     const [companyResult, documentResult] = await Promise.all([
@@ -629,7 +537,7 @@ export default function DashboardView({
             receive_date: date,
             client_counterparty: 'Unassigned company',
             document_type: 'OCR intake',
-            source: additionalInformation.source || 'Dashboard upload',
+            source: 'Dashboard upload',
             total_amount: '0.00 €',
             due_end_date: '',
             file_case: file.name,
@@ -640,26 +548,25 @@ export default function DashboardView({
             document_purpose: 'Submitted for OCR processing',
             invoice_contract_date: '',
             operation_date: date,
-            expense_account: additionalInformation.glAccount,
-            vat_classifier: additionalInformation.vatClassifier,
+            expense_account: '',
+            vat_classifier: '',
             currency: 'EUR',
             amount_without_vat: '0.00 €',
             vat: '0.00 €',
             vat_percent: '0%',
-            department_code: additionalInformation.departmentCode,
-            object_project: additionalInformation.object,
+            department_code: '',
+            object_project: '',
             valid_form: 'OCR queue',
-            accountable_responsible: additionalInformation.accountablePerson,
-            cost_center: additionalInformation.costCenter,
+            accountable_responsible: '',
+            cost_center: '',
             series: 'OCR',
             status: 'Submitted',
             created_at: now.toISOString(),
             image_url: imageUrl || null,
-            project_code: additionalInformation.project,
-            product_group: additionalInformation.productGroup,
-            detailed_splitting: additionalInformation.detailedSplitting,
+            project_code: '',
+            product_group: '',
+            detailed_splitting: false,
             ocr_input_priority: 'user-confirmed',
-            ocr_additional_information: additionalInformation,
           },
           { onConflict: 'id' },
         );
@@ -1374,107 +1281,6 @@ export default function DashboardView({
         </section>
       )}
 
-      {showAdditionalInformation && (
-        <div
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-[#10233A]/10 p-4 sm:p-8"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ocr-additional-information-title"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setShowAdditionalInformation(false);
-          }}
-        >
-          <div className="flex max-h-[calc(100vh-64px)] w-full max-w-[760px] flex-col overflow-hidden rounded-xl border border-[#D3E1EC] bg-white shadow-[0_18px_50px_rgba(16,35,58,0.18)]">
-            <div className="flex min-h-20 flex-shrink-0 items-center justify-between border-b border-[#D3E1EC] px-6 py-4">
-              <div>
-                <h2 id="ocr-additional-information-title" className="font-montserrat text-[22px] font-semibold leading-8 text-[#10233A]">
-                  Additional information
-                </h2>
-                <p className="font-montserrat text-[11px] font-medium leading-4 text-[#7288A3]">
-                  Data for OCR digitization
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close additional information"
-                onClick={() => setShowAdditionalInformation(false)}
-                className="flex h-8 w-8 items-center justify-center rounded text-[#7288A3] transition-colors hover:bg-[#F2F7FC] hover:text-[#10233A]"
-              >
-                <X size={22} />
-              </button>
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                <AdditionalInformationField label="Department code" value={additionalInformationDraft.departmentCode} placeholder="Enter department code" onChange={(value) => updateAdditionalInformationDraft('departmentCode', value)} />
-                <AdditionalInformationField label="Object" value={additionalInformationDraft.object} placeholder="Enter object" onChange={(value) => updateAdditionalInformationDraft('object', value)} />
-                <AdditionalInformationField label="Project" value={additionalInformationDraft.project} placeholder="Enter project" onChange={(value) => updateAdditionalInformationDraft('project', value)} />
-                <AdditionalInformationField label="Cost center" value={additionalInformationDraft.costCenter} placeholder="Enter cost center" onChange={(value) => updateAdditionalInformationDraft('costCenter', value)} />
-                <AdditionalInformationField label="GL account" value={additionalInformationDraft.glAccount} placeholder="Enter GL account" onChange={(value) => updateAdditionalInformationDraft('glAccount', value)} />
-                <AdditionalInformationField label="Accountable person" value={additionalInformationDraft.accountablePerson} placeholder="Enter accountable person" onChange={(value) => updateAdditionalInformationDraft('accountablePerson', value)} />
-                <AdditionalInformationField label="Product group" value={additionalInformationDraft.productGroup} placeholder="Enter product group" onChange={(value) => updateAdditionalInformationDraft('productGroup', value)} />
-                <AdditionalInformationField label="VAT classifier" value={additionalInformationDraft.vatClassifier} placeholder="Enter VAT classifier" onChange={(value) => updateAdditionalInformationDraft('vatClassifier', value)} />
-                <AdditionalInformationField label="Source" value={additionalInformationDraft.source} placeholder="Email or SharePoint folder" onChange={(value) => updateAdditionalInformationDraft('source', value)} />
-
-                <button
-                  type="button"
-                  aria-pressed={additionalInformationDraft.detailedSplitting}
-                  aria-label="Detailed document splitting"
-                  onClick={() => updateAdditionalInformationDraft('detailedSplitting', !additionalInformationDraft.detailedSplitting)}
-                  className="flex min-h-[72px] w-full items-center justify-between gap-4 rounded-lg border border-[#D3E1EC] bg-white px-4 py-3 text-left transition-colors hover:border-[#007EA7] hover:bg-[#F8FDFF] md:col-span-2"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-montserrat text-[13px] font-semibold leading-5 text-[#10233A]">Detailed document splitting</span>
-                    <span className="mt-1 block whitespace-normal break-words font-montserrat text-[11px] font-medium leading-[17px] text-[#7288A3]">Send the OCR system an instruction to split the document into individual lines.</span>
-                  </span>
-                  <span className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-[4px] border transition-colors ${additionalInformationDraft.detailedSplitting ? 'border-[#007EA7] bg-[#007EA7]' : 'border-[#A1B6C6] bg-white'}`}>
-                    {additionalInformationDraft.detailedSplitting && <Check size={14} strokeWidth={2.5} className="text-white" />}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={Boolean(additionalInformationDraft.duplicatesAccepted)}
-                  aria-label="Accept duplicate documents"
-                  onClick={() => updateAdditionalInformationDraft('duplicatesAccepted', !additionalInformationDraft.duplicatesAccepted)}
-                  className="flex min-h-[72px] w-full items-center justify-between gap-4 rounded-lg border border-[#D3E1EC] bg-white px-4 py-3 text-left transition-colors hover:border-[#007EA7] hover:bg-[#F8FDFF] md:col-span-2"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-montserrat text-[13px] font-semibold leading-5 text-[#10233A]">Accept duplicate documents</span>
-                    <span className="mt-1 block whitespace-normal break-words font-montserrat text-[11px] font-medium leading-[17px] text-[#7288A3]">Allow documents identified as duplicates to continue through OCR processing.</span>
-                  </span>
-                  <span className={`flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-[4px] border transition-colors ${additionalInformationDraft.duplicatesAccepted ? 'border-[#007EA7] bg-[#007EA7]' : 'border-[#A1B6C6] bg-white'}`}>
-                    {additionalInformationDraft.duplicatesAccepted && <Check size={14} strokeWidth={2.5} className="text-white" />}
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div className="flex flex-shrink-0 gap-4 border-t border-[#D3E1EC] bg-white px-6 py-4">
-              <button
-                type="button"
-                onClick={() => {
-                  setAdditionalInformation(additionalInformationDraft);
-                  setShowAdditionalInformation(false);
-                }}
-                className="flex h-[42px] flex-1 items-center justify-center rounded-lg bg-[#007EA7] font-montserrat text-[16px] font-semibold text-white transition-colors hover:bg-[#006B8E]"
-              >
-                Save
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAdditionalInformationDraft(additionalInformation);
-                  setShowAdditionalInformation(false);
-                }}
-                className="flex h-[42px] flex-1 items-center justify-center rounded-lg border-2 border-[#D3E1EC] bg-white font-montserrat text-[16px] font-semibold text-[#7288A3] transition-colors hover:bg-[#F8FDFF]"
-              >
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
