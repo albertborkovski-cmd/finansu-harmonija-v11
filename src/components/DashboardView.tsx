@@ -720,7 +720,7 @@ export default function DashboardView({
   const pendingAmount = statusAmount('Pending', 'Submitted', 'Draft');
   const overdueAmount = statusAmount('Overdue');
   return (
-    <div className="dashboard-view flex min-h-full min-w-0 flex-col gap-8 bg-white py-14" style={{ paddingLeft: 'clamp(24px, 5vw, 72px)', paddingRight: 'clamp(24px, 5vw, 72px)' }}>
+    <div className="dashboard-view flex min-h-full min-w-0 flex-col gap-8 bg-white py-14" style={{ paddingLeft: 'clamp(20px, 2vw, 32px)', paddingRight: 'clamp(20px, 2vw, 32px)' }}>
       <PageHeader title="Dashboard" />
       {!allCompanies && clientName && (
         <CompanyBreadcrumb companyName={clientName} items={["Dashboard"]} />
@@ -836,7 +836,7 @@ export default function DashboardView({
           </Card>
 
           {allCompanies && (
-            <section className="w-full overflow-hidden rounded-2xl border border-[#E1EBF2] bg-white shadow-[0_8px_24px_rgba(79,111,138,0.08)]">
+            <section className="col-span-full w-full self-stretch overflow-hidden rounded-2xl border border-[#E1EBF2] bg-white shadow-[0_8px_24px_rgba(79,111,138,0.08)]">
               <div className="grid w-full grid-cols-1 divide-y divide-[#E1EBF2] lg:grid-cols-3 lg:divide-x lg:divide-y-0">
                 {[
                   {
@@ -869,25 +869,23 @@ export default function DashboardView({
                 ].map((item) => (
                   <article
                     key={item.key}
-                    className="relative flex min-h-[176px] min-w-0 flex-col px-5 pb-4 pt-5"
+                    className="relative flex min-h-[208px] min-w-0 flex-col px-6 pb-5 pt-6"
                   >
                     <div className="flex min-w-0 items-start gap-4">
                       <span
-                        className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full"
+                        className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full"
                         style={{ color: item.color, backgroundColor: item.background }}
                       >
                         {item.icon}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-3">
-                          <h2 className="truncate font-montserrat text-[15px] font-semibold leading-5 text-[#10233A]">
-                            {item.title}
-                          </h2>
-                          <span className="flex-shrink-0 font-montserrat text-[28px] font-semibold leading-8 text-[#10233A]">
-                            {item.count}
-                          </span>
+                        <h2 className="font-montserrat text-[16px] font-semibold leading-6 text-[#10233A]">
+                          {item.title}
+                        </h2>
+                        <div className="mt-1 font-montserrat text-[32px] font-semibold leading-9 text-[#10233A]">
+                          {item.count}
                         </div>
-                        <p className="mt-1 truncate font-montserrat text-[12px] font-medium leading-5 text-[#7288A3]" title={item.description}>
+                        <p className="mt-1 whitespace-normal font-montserrat text-[12px] font-medium leading-5 text-[#7288A3]">
                           {item.description}
                         </p>
                       </div>
@@ -895,7 +893,7 @@ export default function DashboardView({
                     <button
                       type="button"
                       onClick={() => setSelectedAnalyticsCategory(item.key)}
-                      className="mt-auto flex h-10 w-full items-center justify-between gap-2 border-t border-[#E1EBF2] pt-3 font-montserrat text-[12px] font-semibold text-[#007EA7] transition-colors hover:text-[#006B8E]"
+                      className="mt-5 flex h-10 w-full items-center justify-between gap-2 border-t border-[#E1EBF2] pt-3 font-montserrat text-[12px] font-semibold text-[#007EA7] transition-colors hover:text-[#006B8E]"
                     >
                       View all documents
                       <ArrowRight size={16} />
