@@ -21,6 +21,7 @@ type OcrAdditionalInformation = {
 };
 
 type DashboardAnalyticsCategory = 'processing' | 'processed' | 'attention';
+type DashboardAnalyticsSelection = DashboardAnalyticsCategory | 'all';
 
 const MAX_UPLOAD_FILE_SIZE = 50 * 1024 * 1024;
 const SUPPORTED_UPLOAD_EXTENSIONS = new Set(['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff']);
@@ -51,6 +52,15 @@ function documentAnalyticsCategory(document: DbDocument): DashboardAnalyticsCate
   if (PROCESSED_STATUSES.has(status)) return 'processed';
   if (ATTENTION_STATUSES.has(status)) return 'attention';
   return 'processing';
+}
+
+function dashboardDocumentTimestamp(document: DbDocument): number {
+  const createdAt = Date.parse(document.created_at || '');
+  if (Number.isFinite(createdAt)) return createdAt;
+
+  const dateParts = (document.receive_date || '').match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);
+  if (!dateParts) return 0;
+  return new Date(Number(dateParts[3]), Number(dateParts[2]) - 1, Number(dateParts[1])).getTime();
 }
 
 const EMPTY_OCR_ADDITIONAL_INFORMATION: OcrAdditionalInformation = {
@@ -375,7 +385,7 @@ export default function DashboardView({
   const [globalStats, setGlobalStats] = useState(EMPTY_GLOBAL_STATS);
   const [dashboardDocuments, setDashboardDocuments] = useState<DbDocument[]>([]);
   const [selectedAnalyticsCategory, setSelectedAnalyticsCategory] =
-    useState<DashboardAnalyticsCategory | null>(null);
+    useState<DashboardAnalyticsSelection | null>(null);
   const [uploading, setUploading] = useState(false);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [uploadFeedback, setUploadFeedback] = useState('');
@@ -419,15 +429,6 @@ export default function DashboardView({
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [additionalInformation, showAdditionalInformation]);
-
-  useEffect(() => {
-    if (!selectedAnalyticsCategory) return undefined;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setSelectedAnalyticsCategory(null);
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [selectedAnalyticsCategory]);
 
   const refreshGlobalStats = useCallback(async () => {
     const [companyResult, documentResult] = await Promise.all([
@@ -683,22 +684,28 @@ export default function DashboardView({
   const expenseData = globalStats.expenseByYear[activeYear3] ?? Array(12).fill(0);
   const revenueData = globalStats.incomeByYear[activeYear5] ?? Array(12).fill(0);
   const expData6 = globalStats.expenseByYear[activeYear6] ?? Array(12).fill(0);
+  const newestDashboardDocuments = [...dashboardDocuments].sort(
+    (left, right) => dashboardDocumentTimestamp(right) - dashboardDocumentTimestamp(left),
+  );
   const analyticsDocuments = {
-    processing: dashboardDocuments.filter(
+    processing: newestDashboardDocuments.filter(
       (document) => documentAnalyticsCategory(document) === 'processing',
     ),
-    processed: dashboardDocuments.filter(
+    processed: newestDashboardDocuments.filter(
       (document) => documentAnalyticsCategory(document) === 'processed',
     ),
-    attention: dashboardDocuments.filter(
+    attention: newestDashboardDocuments.filter(
       (document) => documentAnalyticsCategory(document) === 'attention',
     ),
   } satisfies Record<DashboardAnalyticsCategory, DbDocument[]>;
   const selectedAnalyticsDocuments = selectedAnalyticsCategory
-    ? analyticsDocuments[selectedAnalyticsCategory]
+    ? selectedAnalyticsCategory === 'all'
+      ? newestDashboardDocuments
+      : analyticsDocuments[selectedAnalyticsCategory]
     : [];
   const selectedAnalyticsTitle = selectedAnalyticsCategory
     ? {
+        all: 'All documents',
         processing: 'Processing documents',
         processed: 'Processed documents',
         attention: 'Documents needing attention',
@@ -952,9 +959,19 @@ export default function DashboardView({
                   </article>
                 ))}
               </div>
-              <div className="flex items-center gap-2 border-t border-[#E1EBF2] bg-[#FCFEFF] px-5 py-3 font-montserrat text-[11px] font-medium text-[#7288A3]">
-                <Info size={15} />
-                Based on current documents
+              <div className="flex min-h-12 items-center justify-between gap-4 border-t border-[#E1EBF2] bg-[#FCFEFF] px-5 py-2">
+                <div className="flex items-center gap-2 font-montserrat text-[11px] font-medium text-[#7288A3]">
+                  <Info size={15} />
+                  Based on current documents
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedAnalyticsCategory('all')}
+                  className="flex h-8 items-center gap-2 font-montserrat text-[12px] font-semibold text-[#007EA7] transition-colors hover:text-[#006B8E]"
+                >
+                  View all documents
+                  <ArrowRight size={16} />
+                </button>
               </div>
             </section>
           )}
@@ -1265,16 +1282,11 @@ export default function DashboardView({
       </div>
 
       {selectedAnalyticsCategory && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10233A]/15 p-4 sm:p-8"
-          role="dialog"
-          aria-modal="true"
+        <section
+          className="w-full overflow-hidden rounded-2xl border border-[#D3E1EC] bg-white shadow-[0_8px_24px_rgba(79,111,138,0.08)]"
           aria-labelledby="dashboard-document-details-title"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelectedAnalyticsCategory(null);
-          }}
         >
-          <div className="flex max-h-[calc(100vh-64px)] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-[#D3E1EC] bg-white shadow-[0_18px_50px_rgba(16,35,58,0.18)]">
+          <div className="flex w-full flex-col overflow-hidden">
             <header className="flex min-h-20 flex-shrink-0 items-center justify-between gap-4 border-b border-[#D3E1EC] px-6 py-4">
               <div className="min-w-0">
                 <div className="flex items-center gap-3">
@@ -1302,7 +1314,7 @@ export default function DashboardView({
               </button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
+            <div className="max-h-[520px] min-h-0 flex-1 overflow-auto px-6 py-5">
               {selectedAnalyticsDocuments.length > 0 ? (
                 <div className="min-w-[900px]">
                   <div className="grid grid-cols-[170px_180px_minmax(170px,1fr)_130px_110px_120px] items-center rounded-t-lg bg-[#F8FDFF] px-3 py-2.5">
@@ -1367,7 +1379,7 @@ export default function DashboardView({
               </button>
             </footer>
           </div>
-        </div>
+        </section>
       )}
 
       {showAdditionalInformation && (
