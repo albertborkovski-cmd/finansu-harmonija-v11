@@ -175,6 +175,7 @@ export default function UploadedDocumentsView({
   const { startResize } = useColumnResize(columns, setColumns);
   const tableScrollRef = useRef<HTMLDivElement>(null);
   const filterMenuRef = useRef<HTMLDivElement>(null);
+  const sidePanelRef = useRef<HTMLElement>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -219,6 +220,21 @@ export default function UploadedDocumentsView({
       document.removeEventListener('keydown', closeOnEscape);
     };
   }, [openFilter, showFilters]);
+
+  useEffect(() => {
+    if (!selectedDocument) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !sidePanelRef.current?.contains(event.target)) {
+        setSelectedDocument(null);
+        setAssigningOrganization(false);
+        setOrganizationSearch('');
+        setIssueMode(false);
+        setIssueComment('');
+      }
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    return () => document.removeEventListener('pointerdown', closeOutside);
+  }, [selectedDocument]);
 
   const organizationNames = useMemo(
     () => new Map(organizations.map((organization) => [organization.id, organization.name])),
@@ -659,10 +675,10 @@ export default function UploadedDocumentsView({
       </section>
 
       {selectedDocument && (
-        <aside className="fixed bottom-0 right-0 top-0 z-[70] flex w-[390px] max-w-[calc(100vw-24px)] flex-col border-l border-[#D3E1EC] bg-white shadow-[-12px_0_32px_rgba(16,35,58,0.12)]">
+        <aside ref={sidePanelRef} className="fixed bottom-0 right-0 top-0 z-[70] flex w-[390px] max-w-[calc(100vw-24px)] flex-col border-l border-[#D3E1EC] bg-white shadow-[-12px_0_32px_rgba(16,35,58,0.12)]">
           <div className="border-b border-[#D3E1EC] px-6 py-5">
             <h2 className="truncate font-montserrat text-[18px] font-semibold text-[#10233A]">{selectedDocument.file_case || selectedDocument.number || selectedDocument.id}</h2>
-            <p className="mt-1 font-montserrat text-[11px] font-medium text-[#7288A3]">Click the selected row again to close this panel.</p>
+            <p className="mt-1 font-montserrat text-[11px] font-medium text-[#7288A3]">Click anywhere outside this panel to close it.</p>
           </div>
           <div className="flex-1 overflow-y-auto px-6 py-5">
             <dl className="space-y-4">
