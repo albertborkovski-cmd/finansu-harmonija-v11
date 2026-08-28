@@ -475,7 +475,7 @@ export default function UploadedDocumentsView({
       <div className="flex min-h-0 flex-1 flex-col gap-6">
         <div className="system-table-toolbar relative h-7 min-h-7 flex-shrink-0">
           <div ref={filterMenuRef} className="flex h-7 min-h-7 min-w-0 flex-row flex-nowrap items-center gap-1">
-            <div className="relative flex-shrink-0">
+            <div data-native-system-filters className="relative flex-shrink-0">
               <OcrSearchField
                 value={documentFilter}
                 onChange={(value) => {
