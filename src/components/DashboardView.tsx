@@ -392,7 +392,9 @@ export default function DashboardView({
   const [uploading, setUploading] = useState(false);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [uploadFeedback, setUploadFeedback] = useState('');
+  const [showUploadHelp, setShowUploadHelp] = useState(false);
   const uploadInputRef = useRef<HTMLInputElement>(null);
+  const uploadHelpRef = useRef<HTMLDivElement>(null);
   const additionalInformationStorageKey = `finansu-harmonija:v11:dashboard:ocr-additional-information:${companyId ?? clientName ?? 'company-dashboard'}`;
   const [additionalInformation, setAdditionalInformation] = usePersistentState<OcrAdditionalInformation>(
     additionalInformationStorageKey,
@@ -407,6 +409,24 @@ export default function DashboardView({
   ) => {
     setAdditionalInformationDraft((current) => ({ ...current, [key]: value }));
   };
+
+  useEffect(() => {
+    if (!showUploadHelp) return undefined;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !uploadHelpRef.current?.contains(event.target)) {
+        setShowUploadHelp(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowUploadHelp(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showUploadHelp]);
 
   useEffect(() => {
     if (allCompanies) return undefined;
@@ -810,7 +830,37 @@ export default function DashboardView({
             <div className="flex flex-col gap-2">
               <CardHeader
                 title="Uploading documents"
-                right={<Info size={20} className="text-[#007EA7] flex-shrink-0" />}
+                right={(
+                  <div ref={uploadHelpRef} className="relative flex-shrink-0">
+                    <button
+                      type="button"
+                      aria-label="About uploading documents"
+                      aria-expanded={showUploadHelp}
+                      aria-controls="upload-documents-help"
+                      onClick={() => setShowUploadHelp((current) => !current)}
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-[#007EA7] transition-colors hover:bg-[#E6F2F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#007EA7] focus-visible:ring-offset-2"
+                    >
+                      <Info size={20} />
+                    </button>
+                    {showUploadHelp && (
+                      <div
+                        id="upload-documents-help"
+                        role="dialog"
+                        aria-label="Uploading documents information"
+                        className="absolute right-0 top-9 z-50 w-[360px] max-w-[calc(100vw-48px)] rounded-lg border border-[#D3E1EC] bg-white p-4 shadow-[0_8px_24px_rgba(16,35,58,0.14)]"
+                      >
+                        <p className="font-montserrat text-[13px] font-semibold leading-5 text-[#10233A]">
+                          Upload one or multiple documents by drag &amp; drop or by selecting files.
+                        </p>
+                        <ul className="mt-3 list-disc space-y-2 pl-5 font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3]">
+                          <li>Documents for different organizations can be uploaded together – the system will identify and assign them during processing.</li>
+                          <li>You can also send documents to the email address shown above.</li>
+                          <li>After upload, documents are sent for processing and their status can be followed in Uploaded documents.</li>
+                        </ul>
+                      </div>
+                    )}
+                  </div>
+                )}
               />
               <div className="flex items-center gap-1">
                 <span className="font-montserrat font-medium text-[14px] leading-5 text-[#161616]">Or email documents to:</span>
