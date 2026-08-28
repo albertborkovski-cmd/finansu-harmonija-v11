@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Info, Copy, RefreshCw, CheckCircle, XCircle, AlertCircle, HelpCircle, Upload, BarChart2, LineChart, PieChart, Settings, X, Check } from 'lucide-react';
+import { Info, Copy, RefreshCw, CheckCircle, XCircle, AlertCircle, HelpCircle, Upload, BarChart2, LineChart, PieChart, Settings, X, Check, ArrowRight, FileText } from 'lucide-react';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
 import { usePersistentState } from '../hooks/usePersistentState';
 import type { AccessMap } from '../lib/accessControl';
@@ -19,6 +19,36 @@ type OcrAdditionalInformation = {
   detailedSplitting: boolean;
   duplicatesAccepted: boolean;
 };
+
+type DashboardAnalyticsCategory = 'processing' | 'processed' | 'attention';
+
+const PROCESSED_STATUSES = new Set([
+  'paid',
+  'accepted',
+  'processed',
+  'completed',
+  'transferred',
+]);
+
+const ATTENTION_STATUSES = new Set([
+  'rejected',
+  'overdue',
+  'exceptional',
+  'exception',
+  'needs info',
+  'provide additional',
+  'provide additional data',
+  'duplicate error',
+  'dublicate error',
+  'duplicate',
+]);
+
+function documentAnalyticsCategory(document: DbDocument): DashboardAnalyticsCategory {
+  const status = (document.status || '').trim().toLowerCase();
+  if (PROCESSED_STATUSES.has(status)) return 'processed';
+  if (ATTENTION_STATUSES.has(status)) return 'attention';
+  return 'processing';
+}
 
 const EMPTY_OCR_ADDITIONAL_INFORMATION: OcrAdditionalInformation = {
   departmentCode: '',
@@ -340,6 +370,9 @@ export default function DashboardView({
   const [chartMode6, setChartMode6] = useState<'monthly' | 'quarterly'>('monthly');
   const [showPersonal, setShowPersonal] = useState(false);
   const [globalStats, setGlobalStats] = useState(EMPTY_GLOBAL_STATS);
+  const [dashboardDocuments, setDashboardDocuments] = useState<DbDocument[]>([]);
+  const [selectedAnalyticsCategory, setSelectedAnalyticsCategory] =
+    useState<DashboardAnalyticsCategory | null>(null);
   const [uploading, setUploading] = useState(false);
   const [draggingFiles, setDraggingFiles] = useState(false);
   const [uploadFeedback, setUploadFeedback] = useState('');
@@ -384,6 +417,15 @@ export default function DashboardView({
     };
   }, [additionalInformation, showAdditionalInformation]);
 
+  useEffect(() => {
+    if (!selectedAnalyticsCategory) return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setSelectedAnalyticsCategory(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [selectedAnalyticsCategory]);
+
   const refreshGlobalStats = useCallback(async () => {
     const [companyResult, documentResult] = await Promise.all([
       supabase.from('companies').select('*'),
@@ -404,6 +446,7 @@ export default function DashboardView({
             ? document.company_id === companyId
             : Boolean(document.company_id && scopedCompanyIds.has(document.company_id)),
         );
+    setDashboardDocuments(documents);
     const incomeByYear: Record<string, number[]> = {};
     const expenseByYear: Record<string, number[]> = {};
     const processedDocumentsByYear: Record<string, number[]> = {};
@@ -630,6 +673,30 @@ export default function DashboardView({
   const rejectedCount = statusCount('Rejected');
   const exceptionalCount = statusCount('Overdue', 'Exceptional', 'Exception');
   const needsInfoCount = statusCount('Needs info', 'Provide Additional');
+  const analyticsDocuments = {
+    processing: dashboardDocuments.filter(
+      (document) => documentAnalyticsCategory(document) === 'processing',
+    ),
+    processed: dashboardDocuments.filter(
+      (document) => documentAnalyticsCategory(document) === 'processed',
+    ),
+    attention: dashboardDocuments.filter(
+      (document) => documentAnalyticsCategory(document) === 'attention',
+    ),
+  } satisfies Record<DashboardAnalyticsCategory, DbDocument[]>;
+  const selectedAnalyticsDocuments = selectedAnalyticsCategory
+    ? analyticsDocuments[selectedAnalyticsCategory]
+    : [];
+  const selectedAnalyticsTitle = selectedAnalyticsCategory
+    ? {
+        processing: 'Processing documents',
+        processed: 'Processed documents',
+        attention: 'Documents needing attention',
+      }[selectedAnalyticsCategory]
+    : '';
+  const organizationNames = new Map(
+    globalStats.organizations.map((organization) => [organization.id, organization.name]),
+  );
   const selectedMonthIndex = Math.max(0, MONTHS_SHORT.indexOf(activeMonth));
   const selectedVatOutput = globalStats.vatOutputByYear[activeYear3]?.[selectedMonthIndex] ?? 0;
   const selectedVatInput = globalStats.vatInputByYear[activeYear3]?.[selectedMonthIndex] ?? 0;
@@ -800,6 +867,81 @@ export default function DashboardView({
               </div>
             </div>
           </Card>
+
+          {allCompanies && (
+            <section className="overflow-hidden rounded-2xl border border-[#E1EBF2] bg-white shadow-[0_8px_24px_rgba(79,111,138,0.08)]">
+              <div className="grid grid-cols-1 divide-y divide-[#E1EBF2] lg:grid-cols-3 lg:divide-x lg:divide-y-0">
+                {[
+                  {
+                    key: 'processing' as const,
+                    title: 'Processing',
+                    description: 'Currently being processed',
+                    count: analyticsDocuments.processing.length,
+                    icon: <RefreshCw size={25} strokeWidth={2} />,
+                    color: '#D79500',
+                    background: '#FFF7E1',
+                  },
+                  {
+                    key: 'processed' as const,
+                    title: 'Processed',
+                    description: 'Successfully processed',
+                    count: analyticsDocuments.processed.length,
+                    icon: <CheckCircle size={25} strokeWidth={2} />,
+                    color: '#00A97B',
+                    background: '#EAF8F3',
+                  },
+                  {
+                    key: 'attention' as const,
+                    title: 'Needs attention',
+                    description: 'Action required',
+                    count: analyticsDocuments.attention.length,
+                    icon: <AlertCircle size={25} strokeWidth={2} />,
+                    color: '#E34242',
+                    background: '#FFF0F1',
+                  },
+                ].map((item) => (
+                  <div key={item.key} className="relative flex min-h-[174px] flex-col px-5 pb-4 pt-5">
+                    <div className="flex items-start gap-4">
+                      <span
+                        className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-full"
+                        style={{ color: item.color, backgroundColor: item.background }}
+                      >
+                        {item.icon}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="font-montserrat text-[15px] font-semibold leading-5 text-[#10233A]">
+                          {item.title}
+                        </h2>
+                        <div className="mt-1 font-montserrat text-[28px] font-semibold leading-8 text-[#10233A]">
+                          {item.count}
+                        </div>
+                        <p className="mt-1 font-montserrat text-[12px] font-medium leading-5 text-[#7288A3]">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAnalyticsCategory(item.key)}
+                      className="mt-auto flex h-9 items-center justify-end gap-2 border-t border-[#E1EBF2] pt-3 font-montserrat text-[12px] font-semibold text-[#007EA7] transition-colors hover:text-[#006B8E]"
+                    >
+                      View all documents
+                      <ArrowRight size={16} />
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0 left-4 right-4 h-0.5 rounded-full"
+                      style={{ backgroundColor: item.color }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="flex items-center gap-2 border-t border-[#E1EBF2] bg-[#FCFEFF] px-5 py-3 font-montserrat text-[11px] font-medium text-[#7288A3]">
+                <Info size={15} />
+                Based on current documents
+              </div>
+            </section>
+          )}
 
           {/* ── Card 2: assigned organizations / VAT overview ───────────── */}
           {!allCompanies && (
@@ -1105,6 +1247,112 @@ export default function DashboardView({
 
         </div>
       </div>
+
+      {selectedAnalyticsCategory && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10233A]/15 p-4 sm:p-8"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dashboard-document-details-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedAnalyticsCategory(null);
+          }}
+        >
+          <div className="flex max-h-[calc(100vh-64px)] w-full max-w-[1120px] flex-col overflow-hidden rounded-2xl border border-[#D3E1EC] bg-white shadow-[0_18px_50px_rgba(16,35,58,0.18)]">
+            <header className="flex min-h-20 flex-shrink-0 items-center justify-between gap-4 border-b border-[#D3E1EC] px-6 py-4">
+              <div className="min-w-0">
+                <div className="flex items-center gap-3">
+                  <h2
+                    id="dashboard-document-details-title"
+                    className="truncate font-montserrat text-[22px] font-semibold leading-8 text-[#10233A]"
+                  >
+                    {selectedAnalyticsTitle}
+                  </h2>
+                  <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-[#E6F2F6] px-2 font-montserrat text-[12px] font-semibold text-[#007EA7]">
+                    {selectedAnalyticsDocuments.length}
+                  </span>
+                </div>
+                <p className="font-montserrat text-[11px] font-medium leading-4 text-[#7288A3]">
+                  Detailed document list across assigned organizations
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close document details"
+                onClick={() => setSelectedAnalyticsCategory(null)}
+                className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-[#7288A3] transition-colors hover:bg-[#F2F7FC] hover:text-[#10233A]"
+              >
+                <X size={22} />
+              </button>
+            </header>
+
+            <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
+              {selectedAnalyticsDocuments.length > 0 ? (
+                <div className="min-w-[900px]">
+                  <div className="grid grid-cols-[170px_180px_minmax(170px,1fr)_130px_110px_120px] items-center rounded-t-lg bg-[#F8FDFF] px-3 py-2.5">
+                    {['Organization', 'File / Case', 'Client / Counterparty', 'Status', 'Receive date', 'Total amount'].map((label) => (
+                      <span key={label} className="px-2 font-montserrat text-[11px] font-medium text-[#7288A3]">
+                        {label}
+                      </span>
+                    ))}
+                  </div>
+                  {selectedAnalyticsDocuments.map((document, index) => {
+                    const category = documentAnalyticsCategory(document);
+                    const badge = category === 'processed'
+                      ? 'bg-[#EAF8F3] text-[#008A6A]'
+                      : category === 'attention'
+                        ? 'bg-[#FFF0F1] text-[#D64545]'
+                        : 'bg-[#FFF7E1] text-[#B67800]';
+                    return (
+                      <div
+                        key={document.id}
+                        className={`grid min-h-12 grid-cols-[170px_180px_minmax(170px,1fr)_130px_110px_120px] items-center rounded-lg px-3 font-montserrat text-[12px] text-[#10233A] ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} hover:bg-[#EAF4F8]`}
+                      >
+                        <span className="truncate px-2 font-medium" title={organizationNames.get(document.company_id || '') || 'Unassigned organization'}>
+                          {organizationNames.get(document.company_id || '') || 'Unassigned organization'}
+                        </span>
+                        <span className="truncate px-2" title={document.file_case || document.number || '—'}>
+                          {document.file_case || document.number || '—'}
+                        </span>
+                        <span className="truncate px-2" title={document.client_counterparty || '—'}>
+                          {document.client_counterparty || '—'}
+                        </span>
+                        <span className="px-2">
+                          <span className={`inline-flex max-w-full truncate rounded-full px-2.5 py-1 text-[10px] font-semibold ${badge}`}>
+                            {document.status || 'Submitted'}
+                          </span>
+                        </span>
+                        <span className="truncate px-2">{document.receive_date || '—'}</span>
+                        <span className="truncate px-2 text-right font-medium">{document.total_amount || '—'}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="flex min-h-[280px] flex-col items-center justify-center gap-3 text-center">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[#EEF5FA] text-[#7288A3]">
+                    <FileText size={26} />
+                  </span>
+                  <div>
+                    <p className="font-montserrat text-[14px] font-semibold text-[#10233A]">No documents in this category</p>
+                    <p className="mt-1 font-montserrat text-[11px] font-medium text-[#7288A3]">The list will update automatically when document statuses change.</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <footer className="flex flex-shrink-0 justify-end border-t border-[#D3E1EC] px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setSelectedAnalyticsCategory(null)}
+                className="flex h-[42px] min-w-[120px] items-center justify-center rounded-lg border-2 border-[#D3E1EC] bg-white px-5 font-montserrat text-[14px] font-semibold text-[#7288A3] transition-colors hover:bg-[#F8FDFF]"
+              >
+                Close
+              </button>
+            </footer>
+          </div>
+        </div>
+      )}
 
       {showAdditionalInformation && (
         <div
