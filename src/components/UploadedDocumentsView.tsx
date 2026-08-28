@@ -22,6 +22,41 @@ type StatusGroup = 'All' | 'Processing' | 'Needs attention' | 'Processed';
 type UploadedFilterKey = 'uploaded' | 'organization' | 'status' | 'sourceType' | 'sourceValue';
 
 const PAGE_SIZE = 50;
+const UNASSIGNED_TEST_DOCUMENT_ID = 'uploaded-document-unassigned-test';
+
+const UNASSIGNED_TEST_DOCUMENT: DbDocument = {
+  id: UNASSIGNED_TEST_DOCUMENT_ID,
+  receive_date: '28.08.2026',
+  client_counterparty: 'Organization pending identification',
+  document_type: 'VAT invoice',
+  source: 'Email',
+  total_amount: '0.00 €',
+  due_end_date: '',
+  file_case: 'UNASSIGNED-TEST-001.pdf',
+  order_no: '',
+  number: 'UNASSIGNED-TEST-001',
+  type: 'Expense',
+  document_date: '28.08.2026',
+  document_purpose: 'Organization assignment test',
+  invoice_contract_date: '',
+  operation_date: '28.08.2026',
+  expense_account: '',
+  vat_classifier: '',
+  currency: 'EUR',
+  amount_without_vat: '0.00 €',
+  vat: '0.00 €',
+  vat_percent: '0%',
+  department_code: '',
+  object_project: '',
+  valid_form: 'Organization identification required',
+  accountable_responsible: '',
+  cost_center: '',
+  series: '',
+  status: 'Processing',
+  created_at: '2026-08-28T09:00:00.000Z',
+  created_by: 'sender@example.com',
+  image_url: null,
+};
 
 type UploadedColumnKey = 'document' | 'organization' | 'status' | 'uploaded';
 
@@ -146,7 +181,14 @@ export default function UploadedDocumentsView({
       supabase.from('documents').select('*'),
       supabase.from('companies').select('*'),
     ]);
-    setDocuments((documentResult.data as unknown as DbDocument[] | null) ?? []);
+    let loadedDocuments = (documentResult.data as unknown as DbDocument[] | null) ?? [];
+    const hasUnassignedDocument = loadedDocuments.some((document) => !document.company_id);
+    const hasTestDocument = loadedDocuments.some((document) => document.id === UNASSIGNED_TEST_DOCUMENT_ID);
+    if (!hasUnassignedDocument && !hasTestDocument) {
+      await supabase.from('documents').upsert({ ...UNASSIGNED_TEST_DOCUMENT }, { onConflict: 'id' });
+      loadedDocuments = [UNASSIGNED_TEST_DOCUMENT, ...loadedDocuments];
+    }
+    setDocuments(loadedDocuments);
     setOrganizations((companyResult.data as unknown as Company[] | null) ?? []);
     setLoading(false);
   };
