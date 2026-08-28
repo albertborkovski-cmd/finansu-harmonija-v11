@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, Check, FileText, Plus, Search, X } from 'lucide-react';
+import { AlertCircle, Check, FileText, Plus, Search, X } from 'lucide-react';
 import { PageHeader } from './PageHeader';
 import ColumnSortButton, { useMultiColumnSort } from './ColumnSortButton';
 import type { ColConfig } from './ColumnSettingsPanel';
 import HorizontalTableScrollbar from './HorizontalTableScrollbar';
 import OcrSearchField from './OcrSearchField';
+import TablePagination from './TablePagination';
 import { ResizeHandle, useColumnResize } from './useColumnResize';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
 
@@ -132,6 +133,7 @@ export default function UploadedDocumentsView({
   const [issueComment, setIssueComment] = useState('');
   const [notice, setNotice] = useState('');
   const [page, setPage] = useState(1);
+  const [showAll, setShowAll] = useState(false);
   const [columns, setColumns] = useState<ColConfig[]>(() => UPLOADED_DOCUMENT_COLUMNS.map((column) => ({ ...column })));
   const { startResize } = useColumnResize(columns, setColumns);
   const tableScrollRef = useRef<HTMLDivElement>(null);
@@ -214,10 +216,10 @@ export default function UploadedDocumentsView({
   useEffect(() => setPage(1), [activeGroup, dateFilter, documentFilter, organizationFilter, statusFilter, sourceTypeFilter, sourceValueFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filteredDocuments.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount);
-  const pageDocuments = sortedDocuments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
-  const pageStart = filteredDocuments.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
-  const pageEnd = Math.min(safePage * PAGE_SIZE, filteredDocuments.length);
+  const safePage = showAll ? 1 : Math.min(page, pageCount);
+  const pageDocuments = showAll
+    ? sortedDocuments
+    : sortedDocuments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const sourceTypes = [...new Set(documents.map((document) => document.source).filter(Boolean))];
   const assignmentOptions = organizations.filter((organization) => {
     const query = organizationSearch.trim().toLowerCase();
@@ -515,11 +517,21 @@ export default function UploadedDocumentsView({
           </div>
         </div>
         <HorizontalTableScrollbar scrollRef={tableScrollRef} />
-        <footer className="flex min-h-14 items-center justify-end gap-4 border-t border-[#D3E1EC] px-5">
-          <span className="font-montserrat text-[12px] font-medium text-[#7288A3]">{pageStart}–{pageEnd} of {filteredDocuments.length}</span>
-          <button type="button" aria-label="Previous page" disabled={safePage <= 1} onClick={() => setPage((current) => Math.max(1, current - 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D3E1EC] text-[#7288A3] disabled:opacity-35"><ArrowLeft size={15} /></button>
-          <button type="button" aria-label="Next page" disabled={safePage >= pageCount} onClick={() => setPage((current) => Math.min(pageCount, current + 1))} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#D3E1EC] text-[#7288A3] disabled:opacity-35"><ArrowRight size={15} /></button>
-        </footer>
+        <div className="flex flex-shrink-0 flex-row flex-wrap items-center justify-between gap-4">
+          <TablePagination
+            currentPage={safePage}
+            totalPages={showAll ? 1 : pageCount}
+            itemCount={filteredDocuments.length}
+            itemsPerPage={showAll ? Math.max(1, filteredDocuments.length) : PAGE_SIZE}
+            onPageChange={showAll ? () => undefined : setPage}
+            onShowMore={() => {
+              setShowAll((current) => !current);
+              setPage(1);
+            }}
+            showMoreLabel={showAll ? 'Default' : 'Show more'}
+            allItemsVisible={showAll}
+          />
+        </div>
       </section>
 
       {selectedDocument && (
