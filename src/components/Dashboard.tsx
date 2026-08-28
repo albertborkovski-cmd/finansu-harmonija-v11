@@ -127,6 +127,7 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
   const currentUserName = userProfile.fullName.trim() || session.fullName;
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null);
   const [selectedCompanyMenu, setSelectedCompanyMenu] = useState("overview");
+  const [selectedCompanyDocumentId, setSelectedCompanyDocumentId] = useState<string | null>(null);
   const [selectedChat, setSelectedChat] = useState<InvoiceChatContext | null>(null);
   const [automationProcessFromNode, setAutomationProcessFromNode] =
     useState<OcrProcess | null>(null);
@@ -266,8 +267,9 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
     setActiveMenu("ocr-admin-groups");
   };
 
-  const openCompany = (company: Company, menu = "overview") => {
+  const openCompany = (company: Company, menu = "overview", documentId: string | null = null) => {
     setSelectedCompanyMenu(menu);
+    setSelectedCompanyDocumentId(documentId);
     setSelectedCompany(company);
   };
 
@@ -364,10 +366,12 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
         <CompanyDetail
           company={selectedCompany}
           initialMenu={selectedCompanyMenu}
+          initialDocumentId={selectedCompanyDocumentId}
           onLogout={onLogout}
           onOpenProfile={() => {
             setSelectedCompany(null);
             setSelectedCompanyMenu("overview");
+            setSelectedCompanyDocumentId(null);
             setSelectedChat(null);
             setAutomationProcessFromNode(null);
             setAutomationRunIdFromNode(null);
@@ -378,11 +382,13 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
             setSelectedChat(context);
             setSelectedCompany(null);
             setSelectedCompanyMenu("overview");
+            setSelectedCompanyDocumentId(null);
             setActiveMenu("messages");
           }}
           onBack={() => {
             setSelectedCompany(null);
             setSelectedCompanyMenu("overview");
+            setSelectedCompanyDocumentId(null);
           }}
         />
       </ReadOnlyBoundary>
@@ -427,6 +433,7 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
           onOpenCompanies={() => {
             setSelectedCompany(null);
             setSelectedCompanyMenu("overview");
+            setSelectedCompanyDocumentId(null);
             setActiveMenu("dashboard");
           }}
         />
@@ -440,6 +447,14 @@ export default function Dashboard({ onLogout, session }: DashboardProps) {
           allCompanies
           roleNames={session.roleNames}
           access={session.access}
+          onOpenDocument={async (document) => {
+            if (!document.company_id) return;
+            const { data } = await supabase.from("companies").select("*");
+            const company = (data as unknown as Company[] | null)?.find(
+              (candidate) => candidate.id === document.company_id,
+            );
+            if (company) openCompany(company, "documents", document.id);
+          }}
         />
       );
     if (activeMenu === "messages")

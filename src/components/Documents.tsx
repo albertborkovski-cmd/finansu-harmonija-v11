@@ -1288,6 +1288,8 @@ interface DocumentsProps {
   editOnlyActions?: boolean;
   hideRowActions?: boolean;
   documentTypeFilter?: string;
+  initialViewDocumentId?: string | null;
+  onInitialViewConsumed?: () => void;
   onOpenGeneralLedger?: () => void;
   onStartChat?: (context: InvoiceChatContext) => void;
 }
@@ -1341,6 +1343,8 @@ export default function Documents({
   editOnlyActions = false,
   hideRowActions = false,
   documentTypeFilter = "",
+  initialViewDocumentId = null,
+  onInitialViewConsumed,
   onOpenGeneralLedger,
   onStartChat,
 }: DocumentsProps) {
@@ -1371,6 +1375,7 @@ export default function Documents({
   const [duplicateSource, setDuplicateSource] = useState<Document | null>(null);
   const [openDoc, setOpenDoc] = useState<Document | null>(null);
   const [viewDoc, setViewDoc] = useState<Document | null>(null);
+  const initialViewHandledRef = useRef(false);
   const [viewActionPanel, setViewActionPanel] = useState<
     "send" | "preview" | null
   >(null);
@@ -1716,6 +1721,15 @@ export default function Documents({
   useEffect(() => {
     fetchDocs();
   }, [fetchDocs]);
+
+  useEffect(() => {
+    if (!initialViewDocumentId || initialViewHandledRef.current || docs.length === 0) return;
+    const documentToView = docs.find((document) => document.id === initialViewDocumentId);
+    if (!documentToView) return;
+    initialViewHandledRef.current = true;
+    setViewDoc(documentToView);
+    onInitialViewConsumed?.();
+  }, [docs, initialViewDocumentId, onInitialViewConsumed]);
 
   useEffect(() => {
     const refreshCounterparties = () => {

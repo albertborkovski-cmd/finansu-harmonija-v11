@@ -25,6 +25,7 @@ interface CompanyDetailProps {
   onLogout: () => void;
   onOpenProfile: () => void;
   initialMenu?: string;
+  initialDocumentId?: string | null;
   onOpenChat?: (context: InvoiceChatContext) => void;
 }
 
@@ -80,11 +81,12 @@ function SubmenuStepperDot({ isActive, isFirst, isLast }: { isActive: boolean; i
   );
 }
 
-export default function CompanyDetail({ company, onBack, onLogout, onOpenProfile, initialMenu = 'overview', onOpenChat }: CompanyDetailProps) {
+export default function CompanyDetail({ company, onBack, onLogout, onOpenProfile, initialMenu = 'overview', initialDocumentId = null, onOpenChat }: CompanyDetailProps) {
   const [currentCompany, setCurrentCompany] = useState(company);
   const [isExpanded, setIsExpanded] = useState(true);
   const [activeMenu, setActiveMenu] = useState(initialMenu === 'invoices' ? 'documents' : initialMenu);
   const [activeDocumentsMenu, setActiveDocumentsMenu] = useState<'documents' | 'invoices' | 'processed'>(initialMenu === 'invoices' ? 'invoices' : 'documents');
+  const [dashboardDocumentId, setDashboardDocumentId] = useState<string | null>(initialDocumentId);
   const [activeDebtsMenu, setActiveDebtsMenu] = useState<'list' | 'information'>('list');
   const [activeBankMenu, setActiveBankMenu] = useState<'transactions' | 'accounts' | 'sepa'>('transactions');
   const [activeCompanyInformationMenu, setActiveCompanyInformationMenu] = useState<(typeof companyInformationMenuItems)[number]>('Client information');
@@ -314,12 +316,20 @@ export default function CompanyDetail({ company, onBack, onLogout, onOpenProfile
       <div data-app-main className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto bg-white">
         {activeMenu === 'documents' ? (
           activeDocumentsMenu === 'documents'
-            ? <Documents companyId={currentCompany.id} companyName={currentCompany.name} company={currentCompany} generalLedgerName={currentCompany.general_ledger ?? ''} onOpenGeneralLedger={openGeneralLedger} onStartChat={onOpenChat} />
+            ? <Documents companyId={currentCompany.id} companyName={currentCompany.name} company={currentCompany} generalLedgerName={currentCompany.general_ledger ?? ''} initialViewDocumentId={dashboardDocumentId} onInitialViewConsumed={() => setDashboardDocumentId(null)} onOpenGeneralLedger={openGeneralLedger} onStartChat={onOpenChat} />
             : activeDocumentsMenu === 'invoices'
               ? <InvoicesView companyId={currentCompany.id} companyName={currentCompany.name} company={currentCompany} onStartChat={onOpenChat} />
               : <AllDocumentsView mode="processed" scope="company" companyName={currentCompany.name} />
         ) : activeMenu === 'overview' ? (
-          <DashboardView companyId={currentCompany.id} clientName={currentCompany.name} />
+          <DashboardView
+            companyId={currentCompany.id}
+            clientName={currentCompany.name}
+            onOpenDocument={(document) => {
+              setDashboardDocumentId(document.id);
+              setActiveDocumentsMenu('documents');
+              setActiveMenu('documents');
+            }}
+          />
         ) : activeMenu === 'gl-journal' ? (
           <CompanyGlJournalView company={currentCompany} />
         ) : activeMenu === 'bank' ? (

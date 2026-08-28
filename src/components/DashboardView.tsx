@@ -366,12 +366,14 @@ export default function DashboardView({
   companyId,
   clientName,
   allCompanies = false,
+  onOpenDocument,
 }: {
   companyId?: string;
   clientName?: string;
   allCompanies?: boolean;
   roleNames?: string[];
   access?: AccessMap;
+  onOpenDocument?: (document: DbDocument) => void;
 }) {
   const [activeMonth, setActiveMonth] = useState('Jan');
   const [activeYear3, setActiveYear3] = useState('2025');
@@ -1328,9 +1330,15 @@ export default function DashboardView({
                         <span className="truncate px-2 font-medium" title={organizationNames.get(document.company_id || '') || 'Unassigned organization'}>
                           {organizationNames.get(document.company_id || '') || 'Unassigned organization'}
                         </span>
-                        <span className="truncate px-2" title={document.file_case || document.number || '—'}>
+                        <button
+                          type="button"
+                          onClick={() => onOpenDocument?.(document)}
+                          disabled={!onOpenDocument}
+                          className="truncate px-2 text-left font-medium text-[#007EA7] transition-colors hover:text-[#006B8E] disabled:cursor-default disabled:text-[#10233A]"
+                          title={document.file_case || document.number || '—'}
+                        >
                           {document.file_case || document.number || '—'}
-                        </span>
+                        </button>
                         <span className="truncate px-2" title={document.client_counterparty || '—'}>
                           {document.client_counterparty || '—'}
                         </span>
