@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, ChevronDown, FileText, Search } from 'lucide-react';
 import { PageHeader } from './PageHeader';
+import ColumnSortButton, { useMultiColumnSort } from './ColumnSortButton';
+import type { ColConfig } from './ColumnSettingsPanel';
+import { ResizeHandle, useColumnResize } from './useColumnResize';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
 
 type UploadedStatus =
@@ -15,6 +18,15 @@ type UploadedStatus =
 type StatusGroup = 'All' | 'Processing' | 'Needs attention' | 'Processed';
 
 const PAGE_SIZE = 50;
+
+type UploadedColumnKey = 'document' | 'organization' | 'status' | 'uploaded';
+
+const UPLOADED_DOCUMENT_COLUMNS = [
+  { key: 'document', label: 'Document', width: 300, visible: true },
+  { key: 'organization', label: 'Organization', width: 230, visible: true },
+  { key: 'status', label: 'Status', width: 300, visible: true },
+  { key: 'uploaded', label: 'Uploaded', width: 170, visible: true },
+] satisfies Array<{ key: UploadedColumnKey; label: string; width: number; visible: boolean }>;
 
 const statusColors: Record<UploadedStatus, string> = {
   Processing: 'bg-[#FFF7E1] text-[#B67800]',
@@ -107,6 +119,8 @@ export default function UploadedDocumentsView({
   const [issueComment, setIssueComment] = useState('');
   const [notice, setNotice] = useState('');
   const [page, setPage] = useState(1);
+  const [columns, setColumns] = useState<ColConfig[]>(() => UPLOADED_DOCUMENT_COLUMNS.map((column) => ({ ...column })));
+  const { startResize } = useColumnResize(columns, setColumns);
 
   const loadData = async () => {
     setLoading(true);
@@ -153,11 +167,22 @@ export default function UploadedDocumentsView({
       });
   }, [activeGroup, dateFilter, documentFilter, documents, organizationFilter, organizationNames, sourceTypeFilter, sourceValueFilter, statusFilter]);
 
+  const {
+    sortedRows: sortedDocuments,
+    changeSort,
+    directionFor,
+  } = useMultiColumnSort(filteredDocuments, (document, key: UploadedColumnKey) => {
+    if (key === 'document') return document.file_case || document.number || document.id;
+    if (key === 'organization') return organizationNames.get(document.company_id || '') || 'Organization not identified';
+    if (key === 'status') return uploadedStatus(document);
+    return uploadedTimestamp(document);
+  });
+
   useEffect(() => setPage(1), [activeGroup, dateFilter, documentFilter, organizationFilter, statusFilter, sourceTypeFilter, sourceValueFilter]);
 
   const pageCount = Math.max(1, Math.ceil(filteredDocuments.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount);
-  const pageDocuments = filteredDocuments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+  const pageDocuments = sortedDocuments.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
   const pageStart = filteredDocuments.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
   const pageEnd = Math.min(safePage * PAGE_SIZE, filteredDocuments.length);
   const sourceTypes = [...new Set(documents.map((document) => document.source).filter(Boolean))];
@@ -295,13 +320,33 @@ export default function UploadedDocumentsView({
 
       {notice && <div className="rounded-lg bg-[#EAF8F3] px-4 py-2 font-montserrat text-[12px] font-medium text-[#008A6A]">{notice}</div>}
 
-      <section className="min-w-0 overflow-hidden rounded-xl border border-[#D3E1EC] bg-white">
-        <div className="grid min-w-[760px] grid-cols-[minmax(260px,1.4fr)_minmax(220px,1fr)_minmax(250px,1fr)_170px] border-b border-[#D3E1EC] bg-white px-5 py-3">
-          {['Document', 'Organization', 'Status', 'Uploaded'].map((column) => (
-            <span key={column} className="font-montserrat text-[12px] font-semibold text-[#10233A]">{column}</span>
-          ))}
-        </div>
+      <section className="min-w-0 bg-white">
         <div className="overflow-x-auto">
+          <div style={{ minWidth: `${columns.reduce((sum, column) => sum + column.width + 12, 0) + 24}px` }}>
+            <div className="mb-4 flex h-5 flex-row items-center gap-3 pl-3">
+              {columns.map((column, index) => (
+                <div key={column.key} className="flex flex-shrink-0 flex-row items-center">
+                  <div
+                    className="relative flex flex-shrink-0 flex-row items-center gap-[6px]"
+                    style={{ width: column.width }}
+                  >
+                    <span className="min-w-0 truncate font-montserrat text-[12px] font-medium leading-[18px] text-[#10233A]">
+                      {column.label}
+                    </span>
+                    <ColumnSortButton
+                      columnLabel={column.label}
+                      direction={directionFor(column.key as UploadedColumnKey)}
+                      onDirectionChange={(direction) => {
+                        changeSort(column.key as UploadedColumnKey, direction);
+                        setPage(1);
+                      }}
+                    />
+                    <ResizeHandle onMouseDown={(event) => startResize(index, event)} />
+                  </div>
+                </div>
+              ))}
+            </div>
+
           {loading ? (
             <div className="flex min-h-44 items-center justify-center font-montserrat text-[13px] text-[#7288A3]">Loading uploaded documents…</div>
           ) : pageDocuments.length === 0 ? (
@@ -327,9 +372,10 @@ export default function UploadedDocumentsView({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') setSelectedDocument(isSelected ? null : document);
                 }}
-                className={`grid min-h-[68px] min-w-[760px] cursor-pointer grid-cols-[minmax(260px,1.4fr)_minmax(220px,1fr)_minmax(250px,1fr)_170px] items-center px-5 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#EEF7FA]'}`}
+                className={`flex min-h-14 w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
               >
-                <div className="min-w-0 pr-5">
+                <div className="flex min-w-0 flex-1 flex-row items-center gap-3 py-2">
+                <div className="min-w-0 flex-shrink-0" style={{ width: columns[0].width }}>
                   <a
                     href={document.image_url || '#'}
                     target={document.image_url ? '_blank' : undefined}
@@ -349,7 +395,7 @@ export default function UploadedDocumentsView({
                   </a>
                   <span className="mt-1 block truncate font-montserrat text-[11px] font-medium text-[#7288A3]">{sourceValue(document)}</span>
                 </div>
-                <div className="min-w-0 pr-5">
+                <div className="min-w-0 flex-shrink-0" style={{ width: columns[1].width }}>
                   {organizationName ? (
                     <span className="block truncate font-montserrat text-[12px] font-medium text-[#10233A]">{organizationName}</span>
                   ) : (
@@ -369,14 +415,16 @@ export default function UploadedDocumentsView({
                     </>
                   )}
                 </div>
-                <div className="min-w-0 pr-5">
+                <div className="min-w-0 flex-shrink-0" style={{ width: columns[2].width }}>
                   <span className={`inline-flex rounded-full px-2.5 py-1 font-montserrat text-[10px] font-semibold ${statusColors[status]}`}>{status}</span>
                   <span className="mt-1 block truncate font-montserrat text-[11px] font-medium text-[#7288A3]" title={statusReason(document, status)}>{statusReason(document, status)}</span>
                 </div>
-                <span className="font-montserrat text-[11px] font-medium text-[#10233A]">{displayUploadedDate(document)}</span>
+                <span className="flex-shrink-0 font-montserrat text-[12px] font-normal leading-[18px] text-[#10233A]" style={{ width: columns[3].width }}>{displayUploadedDate(document)}</span>
+                </div>
               </div>
             );
           })}
+          </div>
         </div>
         <footer className="flex min-h-14 items-center justify-end gap-4 border-t border-[#D3E1EC] px-5">
           <span className="font-montserrat text-[12px] font-medium text-[#7288A3]">{pageStart}–{pageEnd} of {filteredDocuments.length}</span>
