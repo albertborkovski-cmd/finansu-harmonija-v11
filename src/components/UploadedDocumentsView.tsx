@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, FileText, Plus, Search } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, Check, FileText, Plus, Search, X } from 'lucide-react';
 import { PageHeader } from './PageHeader';
 import ColumnSortButton, { useMultiColumnSort } from './ColumnSortButton';
 import type { ColConfig } from './ColumnSettingsPanel';
@@ -18,6 +18,7 @@ type UploadedStatus =
   | 'Not document';
 
 type StatusGroup = 'All' | 'Processing' | 'Needs attention' | 'Processed';
+type UploadedFilterKey = 'uploaded' | 'organization' | 'status' | 'sourceType' | 'sourceValue';
 
 const PAGE_SIZE = 50;
 
@@ -29,6 +30,14 @@ const UPLOADED_DOCUMENT_COLUMNS = [
   { key: 'status', label: 'Status', width: 300, visible: true },
   { key: 'uploaded', label: 'Uploaded', width: 170, visible: true },
 ] satisfies Array<{ key: UploadedColumnKey; label: string; width: number; visible: boolean }>;
+
+const UPLOADED_FILTERS: Array<{ key: UploadedFilterKey; label: string }> = [
+  { key: 'uploaded', label: 'Uploaded date' },
+  { key: 'organization', label: 'Organization' },
+  { key: 'status', label: 'Status' },
+  { key: 'sourceType', label: 'Source type' },
+  { key: 'sourceValue', label: 'Source value' },
+];
 
 const statusColors: Record<UploadedStatus, string> = {
   Processing: 'bg-[#FFF7E1] text-[#B67800]',
@@ -108,6 +117,8 @@ export default function UploadedDocumentsView({
   const [loading, setLoading] = useState(true);
   const [activeGroup, setActiveGroup] = useState<StatusGroup>('All');
   const [showFilters, setShowFilters] = useState(false);
+  const [visibleFilterKeys, setVisibleFilterKeys] = useState<UploadedFilterKey[]>([]);
+  const [pendingFilterKeys, setPendingFilterKeys] = useState<UploadedFilterKey[]>([]);
   const [dateFilter, setDateFilter] = useState('30');
   const [documentFilter, setDocumentFilter] = useState('');
   const [organizationFilter, setOrganizationFilter] = useState('');
@@ -124,6 +135,7 @@ export default function UploadedDocumentsView({
   const [columns, setColumns] = useState<ColConfig[]>(() => UPLOADED_DOCUMENT_COLUMNS.map((column) => ({ ...column })));
   const { startResize } = useColumnResize(columns, setColumns);
   const tableScrollRef = useRef<HTMLDivElement>(null);
+  const filterMenuRef = useRef<HTMLDivElement>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -139,6 +151,24 @@ export default function UploadedDocumentsView({
   useEffect(() => {
     void loadData();
   }, []);
+
+  useEffect(() => {
+    if (!showFilters) return;
+    const closeOutside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !filterMenuRef.current?.contains(event.target)) {
+        setShowFilters(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowFilters(false);
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [showFilters]);
 
   const organizationNames = useMemo(
     () => new Map(organizations.map((organization) => [organization.id, organization.name])),
@@ -229,6 +259,29 @@ export default function UploadedDocumentsView({
     setNotice('OCR issue sent to MESO Worker for review.');
   };
 
+  const clearFilterValue = (key: UploadedFilterKey) => {
+    if (key === 'uploaded') setDateFilter('30');
+    if (key === 'organization') setOrganizationFilter('');
+    if (key === 'status') setStatusFilter('');
+    if (key === 'sourceType') setSourceTypeFilter('');
+    if (key === 'sourceValue') setSourceValueFilter('');
+    setPage(1);
+  };
+
+  const applyPendingFilters = () => {
+    visibleFilterKeys
+      .filter((key) => !pendingFilterKeys.includes(key))
+      .forEach(clearFilterValue);
+    setVisibleFilterKeys(pendingFilterKeys);
+    setShowFilters(false);
+  };
+
+  const removeFilter = (key: UploadedFilterKey) => {
+    setVisibleFilterKeys((current) => current.filter((item) => item !== key));
+    setPendingFilterKeys((current) => current.filter((item) => item !== key));
+    clearFilterValue(key);
+  };
+
   const originalForDuplicate = selectedDocument && uploadedStatus(selectedDocument) === 'Duplicate'
     ? documents.find((document) => document.id !== selectedDocument.id && (
         (selectedDocument.number && document.number === selectedDocument.number) ||
@@ -252,7 +305,7 @@ export default function UploadedDocumentsView({
           }}
           ariaLabel="Search uploaded documents"
         />
-        <div className="flex flex-wrap items-center gap-2">
+        <div ref={filterMenuRef} className="flex flex-wrap items-center gap-2">
           <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Uploaded document groups">
             {(['All', 'Processing', 'Needs attention', 'Processed'] as StatusGroup[]).map((group) => (
               <button
@@ -267,54 +320,92 @@ export default function UploadedDocumentsView({
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            onClick={() => setShowFilters((current) => !current)}
-            aria-expanded={showFilters}
-            className="flex h-7 items-center gap-1 rounded bg-[#E5EDF9] px-2 py-[5px] font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3] hover:bg-[#DCE7F6]"
-          >
-            <Plus size={15} />
-            Add filters
-          </button>
+          <div className="relative flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setPendingFilterKeys(visibleFilterKeys);
+                setShowFilters((current) => !current);
+              }}
+              aria-expanded={showFilters}
+              className="flex h-7 items-center gap-1 rounded bg-[#E5EDF9] px-2 py-[5px] font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3] hover:bg-[#DCE7F6]"
+            >
+              <Plus size={15} />
+              Add filters
+            </button>
+            {showFilters && (
+              <div
+                className="absolute left-0 top-[32px] z-40 min-w-[240px] overflow-hidden rounded-lg border border-[#D3E1EC] bg-white p-1.5 shadow-[0_8px_24px_rgba(16,35,58,0.14)]"
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    applyPendingFilters();
+                  }
+                }}
+              >
+                <div className="max-h-[300px] overflow-y-auto">
+                  {UPLOADED_FILTERS.map((filter) => {
+                    const checked = pendingFilterKeys.includes(filter.key);
+                    return (
+                      <button
+                        key={filter.key}
+                        type="button"
+                        onClick={() => setPendingFilterKeys((current) => checked
+                          ? current.filter((key) => key !== filter.key)
+                          : [...current, filter.key])}
+                        className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-[#F2F7FC]"
+                      >
+                        <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[4px] border ${checked ? 'border-[#007EA7] bg-[#007EA7]' : 'border-[#A1B6C6] bg-white'}`}>
+                          {checked && <Check size={13} strokeWidth={2.5} className="text-white" />}
+                        </span>
+                        <span className="font-montserrat text-[13px] font-medium text-[#10233A]">{filter.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-1 flex items-center justify-between border-t border-[#E5EDF9] px-2 pt-2">
+                  <span className="font-montserrat text-[11px] text-[#7288A3]">Enter to apply</span>
+                  <button type="button" onClick={applyPendingFilters} className="h-8 rounded-md bg-[#007EA7] px-3 font-montserrat text-[12px] font-semibold text-white hover:bg-[#006D91]">
+                    Apply
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {showFilters && (
-        <section className="grid grid-cols-1 gap-3 rounded-xl border border-[#D3E1EC] bg-[#F8FDFF] p-4 md:grid-cols-3 xl:grid-cols-6">
-          <label className="flex flex-col gap-1.5">
-            <span className="font-montserrat text-[11px] font-semibold text-[#7288A3]">Uploaded date</span>
-            <select value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="h-9 rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[12px] text-[#10233A]">
-              <option value="30">Last 30 days</option>
-              <option value="90">Last 90 days</option>
-              <option value="365">Last 12 months</option>
-              <option value="all">All time</option>
-            </select>
-          </label>
-          {[
-            ['Document', documentFilter, setDocumentFilter, 'File name or number'],
-            ['Organization', organizationFilter, setOrganizationFilter, 'Name or company code'],
-            ['Source value', sourceValueFilter, setSourceValueFilter, 'Email or user'],
-          ].map(([label, value, setter, placeholder]) => (
-            <label key={String(label)} className="flex flex-col gap-1.5">
-              <span className="font-montserrat text-[11px] font-semibold text-[#7288A3]">{String(label)}</span>
-              <input value={String(value)} onChange={(event) => (setter as (value: string) => void)(event.target.value)} placeholder={String(placeholder)} className="h-9 rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[12px] text-[#10233A] outline-none focus:border-[#007EA7]" />
-            </label>
-          ))}
-          <label className="flex flex-col gap-1.5">
-            <span className="font-montserrat text-[11px] font-semibold text-[#7288A3]">Status</span>
-            <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-9 rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[12px] text-[#10233A]">
-              <option value="">All statuses</option>
-              {Object.keys(statusColors).map((status) => <option key={status} value={status}>{status}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5">
-            <span className="font-montserrat text-[11px] font-semibold text-[#7288A3]">Source type</span>
-            <select value={sourceTypeFilter} onChange={(event) => setSourceTypeFilter(event.target.value)} className="h-9 rounded-lg border border-[#D3E1EC] bg-white px-3 font-montserrat text-[12px] text-[#10233A]">
-              <option value="">All sources</option>
-              {sourceTypes.map((source) => <option key={source} value={source}>{source}</option>)}
-            </select>
-          </label>
-        </section>
+      {visibleFilterKeys.length > 0 && (
+        <div className="flex min-h-7 flex-wrap items-center gap-2">
+          {visibleFilterKeys.map((key) => {
+            const label = UPLOADED_FILTERS.find((filter) => filter.key === key)?.label ?? key;
+            return (
+              <div key={key} className="flex h-7 max-w-[260px] items-center gap-1 rounded bg-[#E5EDF9] px-2 font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3]">
+                <span className="whitespace-nowrap">{label}:</span>
+                {key === 'uploaded' && (
+                  <select aria-label="Uploaded date filter" value={dateFilter} onChange={(event) => setDateFilter(event.target.value)} className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none">
+                    <option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option><option value="all">All time</option>
+                  </select>
+                )}
+                {key === 'organization' && <input aria-label="Organization filter" value={organizationFilter} onChange={(event) => setOrganizationFilter(event.target.value)} placeholder="Name or code" className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none placeholder:text-[#A1B6C6]" />}
+                {key === 'status' && (
+                  <select aria-label="Status filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none">
+                    <option value="">All</option>{Object.keys(statusColors).map((status) => <option key={status} value={status}>{status}</option>)}
+                  </select>
+                )}
+                {key === 'sourceType' && (
+                  <select aria-label="Source type filter" value={sourceTypeFilter} onChange={(event) => setSourceTypeFilter(event.target.value)} className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none">
+                    <option value="">All</option>{sourceTypes.map((source) => <option key={source} value={source}>{source}</option>)}
+                  </select>
+                )}
+                {key === 'sourceValue' && <input aria-label="Source value filter" value={sourceValueFilter} onChange={(event) => setSourceValueFilter(event.target.value)} placeholder="Email or user" className="min-w-0 flex-1 bg-transparent text-[#10233A] outline-none placeholder:text-[#A1B6C6]" />}
+                <button type="button" aria-label={`Remove ${label} filter`} onClick={() => removeFilter(key)} className="flex h-4 w-4 flex-shrink-0 items-center justify-center text-[#7288A3] hover:text-[#007EA7]">
+                  <X size={14} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
       )}
 
       {notice && <div className="rounded-lg bg-[#EAF8F3] px-4 py-2 font-montserrat text-[12px] font-medium text-[#008A6A]">{notice}</div>}
