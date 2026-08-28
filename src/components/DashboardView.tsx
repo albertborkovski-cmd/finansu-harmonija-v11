@@ -807,7 +807,7 @@ export default function DashboardView({
                 <span className="font-montserrat font-medium text-[14px] leading-5 text-[#161616]">Or email documents to:</span>
                 <a
                   href="mailto:demo@demo.lt"
-                  className="font-montserrat text-[14px] font-medium leading-5 text-[#007EA7] underline decoration-1 underline-offset-2"
+                  className="font-montserrat text-[14px] font-medium leading-5 text-[#007EA7]"
                 >
                   demo@demo.lt
                 </a>
@@ -849,7 +849,7 @@ export default function DashboardView({
                       type="button"
                       disabled={!allCompanies}
                       onClick={() => uploadInputRef.current?.click()}
-                      className="font-semibold text-[#007EA7] underline decoration-1 underline-offset-2 transition-colors hover:text-[#007EA7] disabled:cursor-default disabled:text-[#7288A3]"
+                      className="font-semibold text-[#007EA7] transition-colors hover:text-[#007EA7] disabled:cursor-default disabled:text-[#7288A3]"
                     >
                       browse files
                     </button>
