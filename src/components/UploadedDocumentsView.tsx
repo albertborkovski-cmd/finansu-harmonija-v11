@@ -372,18 +372,7 @@ export default function UploadedDocumentsView({
   const openUploadedDocument = (document: DbDocument) => {
     setSelectedDocument(null);
     setNotice('');
-    if (document.image_url) {
-      setPreviewDocument(document);
-      return;
-    }
-
-    if (document.company_id) {
-      void onOpenDocument(document);
-      return;
-    }
-
-    setSelectedDocument(document);
-    setNotice('The original file preview is not available for this test record.');
+    setPreviewDocument(document);
   };
 
   useEffect(() => {
@@ -743,7 +732,7 @@ export default function UploadedDocumentsView({
         </section>
       </div>
 
-      {previewDocument?.image_url && (
+      {previewDocument && (
         <div
           className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10233A]/25 p-4 sm:p-6"
           onMouseDown={() => setPreviewDocument(null)}
@@ -772,13 +761,13 @@ export default function UploadedDocumentsView({
               </button>
             </header>
             <div className="min-h-0 flex-1 bg-[#EEF3F7] p-3 sm:p-5">
-              {previewDocument.image_url.startsWith('data:image/') || /\.(png|jpe?g|gif|webp|tiff?)($|\?)/i.test(previewDocument.image_url) ? (
+              {previewDocument.image_url && (previewDocument.image_url.startsWith('data:image/') || /\.(png|jpe?g|gif|webp|tiff?)($|\?)/i.test(previewDocument.image_url)) ? (
                 <img
                   src={previewDocument.image_url}
                   alt={`Uploaded document ${previewDocument.file_case || previewDocument.number || previewDocument.id}`}
                   className="h-full w-full object-contain"
                 />
-              ) : (
+              ) : previewDocument.image_url ? (
                 <object
                   data={previewDocument.image_url}
                   type="application/pdf"
@@ -791,6 +780,39 @@ export default function UploadedDocumentsView({
                     <a href={previewDocument.image_url} target="_blank" rel="noreferrer" className="font-montserrat text-[13px] font-semibold text-[#007EA7]">Open document</a>
                   </div>
                 </object>
+              ) : (
+                <div className="h-full overflow-y-auto rounded-lg bg-[#E9EFF4] p-5 sm:p-8">
+                  <article className="mx-auto min-h-full w-full max-w-[760px] bg-white px-8 py-10 shadow-sm sm:px-14 sm:py-12">
+                    <header className="flex items-start justify-between gap-8 border-b border-[#D3E1EC] pb-7">
+                      <div className="min-w-0">
+                        <p className="font-montserrat text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7288A3]">Uploaded document</p>
+                        <h3 className="mt-2 break-words font-montserrat text-[24px] font-semibold leading-8 text-[#10233A]">
+                          {previewDocument.file_case || previewDocument.number || previewDocument.id}
+                        </h3>
+                      </div>
+                      <FileText size={42} strokeWidth={1.4} className="flex-shrink-0 text-[#007EA7]" />
+                    </header>
+                    <dl className="mt-8 grid grid-cols-1 gap-x-10 gap-y-6 sm:grid-cols-2">
+                      {[
+                        ['Document type', previewDocument.document_type || previewDocument.type || '—'],
+                        ['Document number', previewDocument.number || '—'],
+                        ['Organization', organizationNames.get(previewDocument.company_id || '') || '—'],
+                        ['Client / Counterparty', previewDocument.client_counterparty || '—'],
+                        ['Document date', previewDocument.document_date || '—'],
+                        ['Received', displayUploadedDate(previewDocument)],
+                        ['Currency', previewDocument.currency || '—'],
+                        ['Total amount', previewDocument.total_amount || '—'],
+                        ['Source', previewDocument.source || '—'],
+                        ['Source value', sourceValue(previewDocument)],
+                      ].map(([label, value]) => (
+                        <div key={label} className="border-b border-[#E5EDF9] pb-3">
+                          <dt className="font-montserrat text-[11px] font-semibold text-[#7288A3]">{label}</dt>
+                          <dd className="mt-1 break-words font-montserrat text-[13px] font-normal leading-5 text-[#10233A]">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </article>
+                </div>
               )}
             </div>
           </section>
