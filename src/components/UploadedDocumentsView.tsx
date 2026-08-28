@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, ChevronDown, FileText, Search } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, FileText, Plus, Search } from 'lucide-react';
 import { PageHeader } from './PageHeader';
 import ColumnSortButton, { useMultiColumnSort } from './ColumnSortButton';
 import type { ColConfig } from './ColumnSettingsPanel';
+import OcrSearchField from './OcrSearchField';
 import { ResizeHandle, useColumnResize } from './useColumnResize';
 import { supabase, type Company, type DbDocument } from '../lib/supabase';
 
@@ -250,34 +251,44 @@ export default function UploadedDocumentsView({
     >
       <PageHeader title="Uploaded documents" />
 
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Uploaded document groups">
-          {(['All', 'Processing', 'Needs attention', 'Processed'] as StatusGroup[]).map((group) => (
-            <button
-              key={group}
-              type="button"
-              role="tab"
-              aria-selected={activeGroup === group}
-              onClick={() => setActiveGroup(group)}
-              className={`flex h-9 items-center rounded-lg px-4 font-montserrat text-[13px] font-semibold transition-colors ${activeGroup === group ? 'bg-[#007EA7] text-white' : 'bg-[#EEF5FA] text-[#7288A3] hover:bg-[#E2EDF4]'}`}
-            >
-              {group}
-            </button>
-          ))}
-        </div>
-        <div className="flex items-center gap-3">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Uploaded document groups">
+            {(['All', 'Processing', 'Needs attention', 'Processed'] as StatusGroup[]).map((group) => (
+              <button
+                key={group}
+                type="button"
+                role="tab"
+                aria-selected={activeGroup === group}
+                onClick={() => setActiveGroup(group)}
+                className={`flex h-7 items-center rounded px-3 font-montserrat text-[12px] font-medium leading-[18px] transition-colors ${activeGroup === group ? 'bg-[#007EA7] text-white' : 'bg-[#E5EDF9] text-[#7288A3] hover:bg-[#DCE7F6]'}`}
+              >
+                {group}
+              </button>
+            ))}
+          </div>
           <button
             type="button"
             onClick={() => setShowFilters((current) => !current)}
-            className="flex h-9 items-center gap-2 rounded-lg bg-[#E5EDF9] px-4 font-montserrat text-[13px] font-semibold text-[#7288A3]"
+            aria-expanded={showFilters}
+            className="flex h-7 items-center gap-1 rounded bg-[#E5EDF9] px-2 py-[5px] font-montserrat text-[12px] font-medium leading-[18px] text-[#7288A3] hover:bg-[#DCE7F6]"
           >
+            <Plus size={15} />
             Add filters
-            <ChevronDown size={15} className={showFilters ? 'rotate-180' : ''} />
           </button>
-          <button type="button" onClick={clearFilters} className="h-9 font-montserrat text-[12px] font-semibold text-[#007EA7]">
+          <button type="button" onClick={clearFilters} className="h-7 font-montserrat text-[12px] font-medium leading-[18px] text-[#007EA7]">
             Clear filters
           </button>
         </div>
+        <OcrSearchField
+          value={documentFilter}
+          onChange={(value) => {
+            setDocumentFilter(value);
+            setPage(1);
+          }}
+          ariaLabel="Search uploaded documents"
+          className="!order-none"
+        />
       </div>
 
       {showFilters && (
@@ -372,9 +383,9 @@ export default function UploadedDocumentsView({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') setSelectedDocument(isSelected ? null : document);
                 }}
-                className={`flex min-h-14 w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
+                className={`flex min-h-9 w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
               >
-                <div className="flex min-w-0 flex-1 flex-row items-center gap-3 py-2">
+                <div className="flex min-w-0 flex-1 flex-row items-center gap-3 py-[9px]">
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[0].width }}>
                   <a
                     href={document.image_url || '#'}
@@ -388,19 +399,18 @@ export default function UploadedDocumentsView({
                         setNotice('The original file preview is not available for this test record.');
                       }
                     }}
-                    className="block max-w-full truncate text-left font-montserrat text-[12px] font-semibold text-[#007EA7]"
+                    className="block max-w-full truncate text-left font-montserrat text-[12px] font-normal leading-[18px] text-[#007EA7]"
                     title={document.file_case || document.number || document.id}
                   >
                     {document.file_case || document.number || document.id}
                   </a>
-                  <span className="mt-1 block truncate font-montserrat text-[11px] font-medium text-[#7288A3]">{sourceValue(document)}</span>
                 </div>
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[1].width }}>
                   {organizationName ? (
-                    <span className="block truncate font-montserrat text-[12px] font-medium text-[#10233A]">{organizationName}</span>
+                    <span className="block truncate font-montserrat text-[12px] font-normal leading-[18px] text-[#10233A]">{organizationName}</span>
                   ) : (
                     <>
-                      <span className="block font-montserrat text-[12px] font-medium text-[#D64545]">Organization not identified</span>
+                      <span className="block font-montserrat text-[12px] font-normal leading-[18px] text-[#D64545]">Organization not identified</span>
                       <button
                         type="button"
                         onClick={(event) => {
@@ -416,8 +426,7 @@ export default function UploadedDocumentsView({
                   )}
                 </div>
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[2].width }}>
-                  <span className={`inline-flex rounded-full px-2.5 py-1 font-montserrat text-[10px] font-semibold ${statusColors[status]}`}>{status}</span>
-                  <span className="mt-1 block truncate font-montserrat text-[11px] font-medium text-[#7288A3]" title={statusReason(document, status)}>{statusReason(document, status)}</span>
+                  <span className={`inline-flex rounded-full px-2 py-0.5 font-montserrat text-[12px] font-normal leading-[18px] ${statusColors[status]}`}>{status}</span>
                 </div>
                 <span className="flex-shrink-0 font-montserrat text-[12px] font-normal leading-[18px] text-[#10233A]" style={{ width: columns[3].width }}>{displayUploadedDate(document)}</span>
                 </div>
