@@ -62,10 +62,10 @@ const UNASSIGNED_TEST_DOCUMENT: DbDocument = {
 type UploadedColumnKey = 'document' | 'organization' | 'status' | 'uploaded';
 
 const UPLOADED_DOCUMENT_COLUMNS = [
-  { key: 'document', label: 'Document', width: 300, visible: true },
-  { key: 'organization', label: 'Organization', width: 230, visible: true },
-  { key: 'status', label: 'Status', width: 300, visible: true },
-  { key: 'uploaded', label: 'Uploaded', width: 170, visible: true },
+  { key: 'document', label: 'Document', width: 230, visible: true },
+  { key: 'organization', label: 'Organization', width: 170, visible: true },
+  { key: 'status', label: 'Status', width: 270, visible: true },
+  { key: 'uploaded', label: 'Uploaded', width: 150, visible: true },
 ] satisfies Array<{ key: UploadedColumnKey; label: string; width: number; visible: boolean }>;
 
 const UPLOADED_FILTERS: Array<{ key: UploadedFilterKey; label: string }> = [
@@ -627,9 +627,9 @@ export default function UploadedDocumentsView({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') setSelectedDocument(isSelected ? null : document);
                 }}
-                className={`flex min-h-14 w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
+                className={`flex min-h-[48px] w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
               >
-                <div className="flex min-w-0 flex-1 flex-row items-center gap-3 py-[9px]">
+                <div className="flex min-w-0 flex-1 flex-row items-center gap-3 py-[5px]">
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[0].width }}>
                   <a
                     href={document.image_url || '#'}
