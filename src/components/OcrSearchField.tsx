@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type KeyboardEventHandler } from "react";
 import { Search } from "lucide-react";
 
 interface OcrSearchFieldProps {
@@ -6,6 +6,10 @@ interface OcrSearchFieldProps {
   value?: string;
   onChange?: (value: string) => void;
   onActivate?: () => void;
+  onFocus?: () => void;
+  onKeyDown?: KeyboardEventHandler<HTMLInputElement>;
+  ariaExpanded?: boolean;
+  ariaControls?: string;
   className?: string;
 }
 
@@ -15,6 +19,10 @@ export default function OcrSearchField({
   value,
   onChange,
   onActivate,
+  onFocus,
+  onKeyDown,
+  ariaExpanded,
+  ariaControls,
   className = "",
 }: OcrSearchFieldProps) {
   const [internalValue, setInternalValue] = useState("");
@@ -42,7 +50,12 @@ export default function OcrSearchField({
     >
       <input
         aria-label={ariaLabel}
+        aria-expanded={ariaExpanded}
+        aria-controls={ariaControls}
+        autoComplete="off"
         value={currentValue}
+        onFocus={onFocus}
+        onKeyDown={onKeyDown}
         onChange={(event) => {
           const nextValue = event.target.value;
           if (value === undefined) setInternalValue(nextValue);

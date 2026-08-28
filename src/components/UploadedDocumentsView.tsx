@@ -161,6 +161,8 @@ export default function UploadedDocumentsView({
   const [selectedFilterKeys, setSelectedFilterKeys] = useState<UploadedFilterKey[]>([]);
   const [dateFilter, setDateFilter] = useState('30');
   const [documentFilter, setDocumentFilter] = useState('');
+  const [searchSuggestionsOpen, setSearchSuggestionsOpen] = useState(false);
+  const [highlightedSuggestion, setHighlightedSuggestion] = useState(0);
   const [organizationFilter, setOrganizationFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [sourceTypeFilter, setSourceTypeFilter] = useState('');
@@ -223,17 +225,19 @@ export default function UploadedDocumentsView({
   }, []);
 
   useEffect(() => {
-    if (!showFilters && openFilter === null) return;
+    if (!showFilters && openFilter === null && !searchSuggestionsOpen) return;
     const closeOutside = (event: PointerEvent) => {
       if (event.target instanceof Node && !filterMenuRef.current?.contains(event.target)) {
         setShowFilters(false);
         setOpenFilter(null);
+        setSearchSuggestionsOpen(false);
       }
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setShowFilters(false);
         setOpenFilter(null);
+        setSearchSuggestionsOpen(false);
       }
     };
     document.addEventListener('pointerdown', closeOutside);
@@ -242,7 +246,7 @@ export default function UploadedDocumentsView({
       document.removeEventListener('pointerdown', closeOutside);
       document.removeEventListener('keydown', closeOnEscape);
     };
-  }, [openFilter, showFilters]);
+  }, [openFilter, searchSuggestionsOpen, showFilters]);
 
   const organizationNames = useMemo(
     () => new Map(organizations.map((organization) => [organization.id, organization.name])),
@@ -264,8 +268,23 @@ export default function UploadedDocumentsView({
         const group = statusGroup(status);
         if (activeGroup !== 'All' && group !== activeGroup) return false;
         if (!isUnresolved(status) && cutoff && uploadedTimestamp(document) < cutoff) return false;
-        if (normalizedDocument && !`${document.file_case} ${document.number}`.toLowerCase().includes(normalizedDocument)) return false;
         const organizationName = organizationNames.get(document.company_id || '') || 'Organization not identified';
+        const searchableText = [
+          document.file_case,
+          document.number,
+          document.client_counterparty,
+          document.document_type,
+          document.type,
+          document.document_date,
+          document.receive_date,
+          document.source,
+          sourceValue(document),
+          organizationName,
+          status,
+          document.total_amount,
+          document.currency,
+        ].filter(Boolean).join(' ').toLowerCase();
+        if (normalizedDocument && !searchableText.includes(normalizedDocument)) return false;
         if (normalizedOrganization && !organizationName.toLowerCase().includes(normalizedOrganization)) return false;
         if (statusFilter && status !== statusFilter) return false;
         if (sourceTypeFilter && (document.source || '').toLowerCase() !== sourceTypeFilter.toLowerCase()) return false;
@@ -273,6 +292,35 @@ export default function UploadedDocumentsView({
         return true;
       });
   }, [activeGroup, dateFilter, documentFilter, documents, organizationFilter, organizationNames, sourceTypeFilter, sourceValueFilter, statusFilter]);
+
+  const searchSuggestions = useMemo(() => {
+    const query = documentFilter.trim().toLowerCase();
+    if (!query) return [];
+    const values: string[] = [];
+    const seen = new Set<string>();
+    for (const document of filteredDocuments) {
+      const candidates = [
+        document.file_case,
+        document.number,
+        organizationNames.get(document.company_id || ''),
+        document.client_counterparty,
+        document.document_type,
+        uploadedStatus(document),
+        document.source,
+        sourceValue(document),
+        document.document_date,
+      ];
+      for (const candidate of candidates) {
+        const value = candidate?.trim();
+        const normalized = value?.toLowerCase();
+        if (!value || !normalized?.includes(query) || seen.has(normalized)) continue;
+        seen.add(normalized);
+        values.push(value);
+        if (values.length === 8) return values;
+      }
+    }
+    return values;
+  }, [documentFilter, filteredDocuments, organizationNames]);
 
   const {
     sortedRows: sortedDocuments,
@@ -448,14 +496,69 @@ export default function UploadedDocumentsView({
       <div className="flex min-h-0 flex-1 flex-col gap-6">
         <div className="system-table-toolbar relative h-7 min-h-7 flex-shrink-0">
           <div ref={filterMenuRef} className="flex h-7 min-h-7 min-w-0 flex-row flex-nowrap items-center gap-1">
-            <OcrSearchField
-              value={documentFilter}
-              onChange={(value) => {
-                setDocumentFilter(value);
-                setPage(1);
-              }}
-              ariaLabel="Search uploaded documents"
-            />
+            <div className="relative flex-shrink-0">
+              <OcrSearchField
+                value={documentFilter}
+                onChange={(value) => {
+                  setDocumentFilter(value);
+                  setSearchSuggestionsOpen(Boolean(value.trim()));
+                  setHighlightedSuggestion(0);
+                  setPage(1);
+                }}
+                onFocus={() => setSearchSuggestionsOpen(Boolean(documentFilter.trim()))}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    setSearchSuggestionsOpen(false);
+                    return;
+                  }
+                  if (!searchSuggestions.length) return;
+                  if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    setSearchSuggestionsOpen(true);
+                    setHighlightedSuggestion((current) => Math.min(current + 1, searchSuggestions.length - 1));
+                  }
+                  if (event.key === 'ArrowUp') {
+                    event.preventDefault();
+                    setHighlightedSuggestion((current) => Math.max(current - 1, 0));
+                  }
+                  if (event.key === 'Enter' && searchSuggestionsOpen) {
+                    event.preventDefault();
+                    setDocumentFilter(searchSuggestions[highlightedSuggestion] ?? documentFilter);
+                    setSearchSuggestionsOpen(false);
+                    setPage(1);
+                  }
+                }}
+                ariaExpanded={searchSuggestionsOpen && searchSuggestions.length > 0}
+                ariaControls="uploaded-document-search-suggestions"
+                ariaLabel="Search uploaded documents"
+              />
+              {searchSuggestionsOpen && searchSuggestions.length > 0 && (
+                <div
+                  id="uploaded-document-search-suggestions"
+                  role="listbox"
+                  aria-label="Uploaded document search suggestions"
+                  className="absolute left-0 top-[32px] z-50 w-[320px] overflow-hidden rounded-lg border border-[#D3E1EC] bg-white p-1.5 shadow-[0_8px_24px_rgba(16,35,58,0.14)]"
+                >
+                  {searchSuggestions.map((suggestion, index) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      role="option"
+                      aria-selected={highlightedSuggestion === index}
+                      onMouseEnter={() => setHighlightedSuggestion(index)}
+                      onClick={() => {
+                        setDocumentFilter(suggestion);
+                        setSearchSuggestionsOpen(false);
+                        setPage(1);
+                      }}
+                      className={`flex min-h-9 w-full items-center rounded-md px-3 py-2 text-left font-montserrat text-[12px] font-medium leading-[18px] text-[#10233A] ${highlightedSuggestion === index ? 'bg-[#F2F7FC]' : 'hover:bg-[#F2F7FC]'}`}
+                    >
+                      <span className="truncate">{suggestion}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           <div className="flex flex-nowrap items-center gap-1" role="tablist" aria-label="Uploaded document groups">
             {(['All', 'Processing', 'Needs attention', 'Processed'] as StatusGroup[]).map((group) => (
               <button
