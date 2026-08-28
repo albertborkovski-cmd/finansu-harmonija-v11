@@ -456,17 +456,18 @@ export default function UploadedDocumentsView({
       <PageHeader title="Uploaded documents" />
       <SystemBreadcrumb items={["Uploaded documents"]} />
 
-      <div className="flex min-h-7 flex-wrap items-center gap-2">
-        <OcrSearchField
-          value={documentFilter}
-          onChange={(value) => {
-            setDocumentFilter(value);
-            setPage(1);
-          }}
-          ariaLabel="Search uploaded documents"
-        />
-        <div ref={filterMenuRef} className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Uploaded document groups">
+      <div className="flex min-h-0 flex-1 flex-col gap-6">
+        <div className="system-table-toolbar relative h-7 min-h-7 flex-shrink-0">
+          <div ref={filterMenuRef} className="flex h-7 min-h-7 min-w-0 flex-row flex-nowrap items-center gap-1">
+            <OcrSearchField
+              value={documentFilter}
+              onChange={(value) => {
+                setDocumentFilter(value);
+                setPage(1);
+              }}
+              ariaLabel="Search uploaded documents"
+            />
+          <div className="flex flex-nowrap items-center gap-1" role="tablist" aria-label="Uploaded document groups">
             {(['All', 'Processing', 'Needs attention', 'Processed'] as StatusGroup[]).map((group) => (
               <button
                 key={group}
@@ -597,13 +598,13 @@ export default function UploadedDocumentsView({
               </div>
             )}
           </div>
+          </div>
         </div>
-      </div>
 
-      {notice && <div className="rounded-lg bg-[#EAF8F3] px-4 py-2 font-montserrat text-[12px] font-medium text-[#008A6A]">{notice}</div>}
+        {notice && <div className="rounded-lg bg-[#EAF8F3] px-4 py-2 font-montserrat text-[12px] font-medium text-[#008A6A]">{notice}</div>}
 
-      <section className="min-w-0 bg-white">
-        <div ref={tableScrollRef} className="overflow-x-auto">
+        <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-12 bg-white">
+        <div ref={tableScrollRef} className="min-h-0 flex-1 overflow-x-auto scrollbar-hide">
           <div style={{ minWidth: `${columns.reduce((sum, column) => sum + column.width + 12, 0) + 24}px` }}>
             <div className="mb-4 flex h-5 flex-row items-center gap-3 pl-3">
               {columns.map((column, index) => (
@@ -655,9 +656,9 @@ export default function UploadedDocumentsView({
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') setSelectedDocument(isSelected ? null : document);
                 }}
-                className={`flex min-h-[48px] w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
+                className={`flex h-9 w-full cursor-pointer flex-row items-center rounded-lg px-3 transition-colors ${index % 2 === 0 ? 'bg-[#F8FDFF]' : 'bg-white'} ${isSelected ? '!bg-[#EAF4F8]' : 'hover:bg-[#E7F4F9]'}`}
               >
-                <div className="flex min-w-0 flex-1 flex-row items-center gap-3 py-[5px]">
+                <div className="flex h-9 min-w-0 flex-1 flex-row items-center gap-3 py-0.5">
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[0].width }}>
                   <button
                     type="button"
@@ -670,7 +671,7 @@ export default function UploadedDocumentsView({
                   >
                     {document.file_case || document.number || document.id}
                   </button>
-                  <span className="mt-1 block max-w-full truncate font-montserrat text-[11px] font-normal leading-[16px] text-[#7288A3]" title={sourceValue(document)}>
+                  <span className="block max-w-full truncate font-montserrat text-[11px] font-normal leading-[14px] text-[#7288A3]" title={sourceValue(document)}>
                     {sourceValue(document)}
                   </span>
                 </div>
@@ -712,7 +713,7 @@ export default function UploadedDocumentsView({
                       </>
                     )}
                   </div>
-                  <span className="mt-1 block max-w-full truncate font-montserrat text-[11px] font-normal leading-[16px] text-[#7288A3]" title={statusReason(document, status)}>
+                  <span className="block max-w-full truncate font-montserrat text-[11px] font-normal leading-[14px] text-[#7288A3]" title={statusReason(document, status)}>
                     {statusReason(document, status)}
                   </span>
                 </div>
@@ -739,7 +740,8 @@ export default function UploadedDocumentsView({
             allItemsVisible={showAll}
           />
         </div>
-      </section>
+        </section>
+      </div>
 
       {previewDocument?.image_url && (
         <div
