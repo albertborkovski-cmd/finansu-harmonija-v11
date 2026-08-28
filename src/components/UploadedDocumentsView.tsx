@@ -75,14 +75,14 @@ const UPLOADED_FILTERS: Array<{ key: UploadedFilterKey; label: string }> = [
   { key: 'sourceValue', label: 'Source value' },
 ];
 
-const statusColors: Record<UploadedStatus, string> = {
-  Processing: 'bg-[#FFF7E1] text-[#B67800]',
-  Processed: 'bg-[#EAF8F3] text-[#008A6A]',
-  'Organization not identified': 'bg-[#FFF0F1] text-[#D64545]',
-  Rejected: 'bg-[#FFF0F1] text-[#D64545]',
-  Exception: 'bg-[#FFF0F1] text-[#D64545]',
-  Duplicate: 'bg-[#F2EEFF] text-[#7452B8]',
-  'Not document': 'bg-[#EEF3F7] text-[#5F748C]',
+const statusDotColors: Record<UploadedStatus, string> = {
+  Processing: '#E6A700',
+  Processed: '#12B886',
+  'Organization not identified': '#FF6200',
+  Rejected: '#D64545',
+  Exception: '#D64545',
+  Duplicate: '#FF6200',
+  'Not document': '#7288A3',
 };
 
 function uploadedTimestamp(document: DbDocument) {
@@ -284,7 +284,7 @@ export default function UploadedDocumentsView({
     ],
     status: [
       { label: 'All', value: '' },
-      ...Object.keys(statusColors).map((value) => ({ label: value, value })),
+      ...Object.keys(statusDotColors).map((value) => ({ label: value, value })),
     ],
     sourceType: [
       { label: 'All', value: '' },
@@ -385,6 +385,13 @@ export default function UploadedDocumentsView({
     ? documents.find((document) => document.id !== selectedDocument.id && (
         (selectedDocument.number && document.number === selectedDocument.number) ||
         (selectedDocument.file_case && document.file_case === selectedDocument.file_case)
+      ))
+    : undefined;
+
+  const originalForDocument = (document: DbDocument) => uploadedStatus(document) === 'Duplicate'
+    ? documents.find((candidate) => candidate.id !== document.id && (
+        (document.number && candidate.number === document.number) ||
+        (document.file_case && candidate.file_case === document.file_case)
       ))
     : undefined;
 
@@ -578,6 +585,7 @@ export default function UploadedDocumentsView({
           ) : pageDocuments.map((document, index) => {
             const status = uploadedStatus(document);
             const organizationName = organizationNames.get(document.company_id || '');
+            const duplicateOriginal = originalForDocument(document);
             const isSelected = selectedDocument?.id === document.id;
             return (
               <div
@@ -636,7 +644,26 @@ export default function UploadedDocumentsView({
                   )}
                 </div>
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[2].width }}>
-                  <span className={`inline-flex rounded-full px-2 py-0.5 font-montserrat text-[12px] font-normal leading-[18px] ${statusColors[status]}`}>{status}</span>
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <span className="h-2 w-2 flex-shrink-0 rounded-full" style={{ backgroundColor: statusDotColors[status] }} />
+                    <span className="flex-shrink-0 font-montserrat text-[12px] font-normal leading-[18px] text-[#10233A]">{status}</span>
+                    {status === 'Duplicate' && duplicateOriginal && (
+                      <>
+                        <span className="flex-shrink-0 font-montserrat text-[12px] text-[#A1B6C6]">·</span>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            void onOpenDocument(duplicateOriginal);
+                          }}
+                          className="min-w-0 truncate text-left font-montserrat text-[12px] font-medium leading-[18px] text-[#007EA7] hover:underline"
+                          title={`Open original document ${duplicateOriginal.file_case || duplicateOriginal.number || duplicateOriginal.id}`}
+                        >
+                          {duplicateOriginal.file_case || duplicateOriginal.number || duplicateOriginal.id}
+                        </button>
+                      </>
+                    )}
+                  </div>
                   <span className="mt-1 block max-w-full truncate font-montserrat text-[11px] font-normal leading-[16px] text-[#7288A3]" title={statusReason(document, status)}>
                     {statusReason(document, status)}
                   </span>
