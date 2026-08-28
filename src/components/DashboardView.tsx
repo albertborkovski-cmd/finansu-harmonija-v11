@@ -805,8 +805,20 @@ export default function DashboardView({
               />
               <div className="flex items-center gap-1">
                 <span className="font-montserrat font-medium text-[14px] leading-5 text-[#161616]">Or email documents to:</span>
-                <span className="font-montserrat font-medium text-[14px] leading-5 text-[#7288A3]">demo@meso.lt</span>
-                <button type="button" className="ml-1" aria-label="Copy document upload email"><Copy size={14} className="text-[#007EA7]" /></button>
+                <a
+                  href="mailto:demo@demo.lt"
+                  className="font-montserrat text-[14px] font-medium leading-5 text-[#007EA7] underline decoration-1 underline-offset-2"
+                >
+                  demo@demo.lt
+                </a>
+                <button
+                  type="button"
+                  className="ml-1"
+                  aria-label="Copy document upload email"
+                  onClick={() => void navigator.clipboard.writeText('demo@demo.lt')}
+                >
+                  <Copy size={14} className="text-[#007EA7]" />
+                </button>
               </div>
             </div>
 
@@ -837,7 +849,7 @@ export default function DashboardView({
                       type="button"
                       disabled={!allCompanies}
                       onClick={() => uploadInputRef.current?.click()}
-                      className="font-semibold text-[#007EA7] underline decoration-1 underline-offset-2 transition-colors hover:text-[#005F7D] disabled:cursor-default disabled:text-[#7288A3]"
+                      className="font-semibold text-[#007EA7] underline decoration-1 underline-offset-2 transition-colors hover:text-[#007EA7] disabled:cursor-default disabled:text-[#7288A3]"
                     >
                       browse files
                     </button>
