@@ -165,6 +165,7 @@ export default function UploadedDocumentsView({
   const [sourceTypeFilter, setSourceTypeFilter] = useState('');
   const [sourceValueFilter, setSourceValueFilter] = useState('');
   const [selectedDocument, setSelectedDocument] = useState<DbDocument | null>(null);
+  const [previewDocument, setPreviewDocument] = useState<DbDocument | null>(null);
   const [assigningOrganization, setAssigningOrganization] = useState(false);
   const [organizationSearch, setOrganizationSearch] = useState('');
   const [issueMode, setIssueMode] = useState(false);
@@ -366,6 +367,32 @@ export default function UploadedDocumentsView({
     setIssueMode(false);
     setIssueComment('');
   };
+
+  const openUploadedDocument = (document: DbDocument) => {
+    setSelectedDocument(null);
+    setNotice('');
+    if (document.image_url) {
+      setPreviewDocument(document);
+      return;
+    }
+
+    if (document.company_id) {
+      void onOpenDocument(document);
+      return;
+    }
+
+    setSelectedDocument(document);
+    setNotice('The original file preview is not available for this test record.');
+  };
+
+  useEffect(() => {
+    if (!previewDocument) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreviewDocument(null);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [previewDocument]);
 
   const clearFilterValue = (key: UploadedFilterKey) => {
     if (key === 'uploaded') setDateFilter('30');
@@ -630,23 +657,17 @@ export default function UploadedDocumentsView({
               >
                 <div className="flex min-w-0 flex-1 flex-row items-center gap-3 py-[5px]">
                 <div className="min-w-0 flex-shrink-0" style={{ width: columns[0].width }}>
-                  <a
-                    href={document.image_url || '#'}
-                    target={document.image_url ? '_blank' : undefined}
-                    rel={document.image_url ? 'noreferrer' : undefined}
+                  <button
+                    type="button"
                     onClick={(event) => {
                       event.stopPropagation();
-                      if (!document.image_url) {
-                        event.preventDefault();
-                        setSelectedDocument(document);
-                        setNotice('The original file preview is not available for this test record.');
-                      }
+                      openUploadedDocument(document);
                     }}
                     className="block max-w-full truncate text-left font-montserrat text-[12px] font-normal leading-[18px] text-[#007EA7]"
                     title={document.file_case || document.number || document.id}
                   >
                     {document.file_case || document.number || document.id}
-                  </a>
+                  </button>
                   <span className="mt-1 block max-w-full truncate font-montserrat text-[11px] font-normal leading-[16px] text-[#7288A3]" title={sourceValue(document)}>
                     {sourceValue(document)}
                   </span>
@@ -717,6 +738,60 @@ export default function UploadedDocumentsView({
           />
         </div>
       </section>
+
+      {previewDocument?.image_url && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#10233A]/25 p-4 sm:p-6"
+          onMouseDown={() => setPreviewDocument(null)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Document preview ${previewDocument.file_case || previewDocument.number || previewDocument.id}`}
+            className="flex h-[min(900px,94vh)] w-[min(1180px,96vw)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            onMouseDown={(event) => event.stopPropagation()}
+          >
+            <header className="flex h-16 flex-shrink-0 items-center justify-between border-b border-[#E5EDF9] px-6">
+              <div className="min-w-0">
+                <h2 className="truncate font-montserrat text-[18px] font-semibold text-[#10233A]">
+                  {previewDocument.file_case || previewDocument.number || previewDocument.id}
+                </h2>
+                <p className="font-montserrat text-[11px] font-normal text-[#7288A3]">Original uploaded document · Read-only</p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close document preview"
+                onClick={() => setPreviewDocument(null)}
+                className="flex h-8 w-8 flex-shrink-0 items-center justify-center text-[#7288A3] transition-colors hover:text-[#10233A]"
+              >
+                <X size={22} />
+              </button>
+            </header>
+            <div className="min-h-0 flex-1 bg-[#EEF3F7] p-3 sm:p-5">
+              {previewDocument.image_url.startsWith('data:image/') || /\.(png|jpe?g|gif|webp|tiff?)($|\?)/i.test(previewDocument.image_url) ? (
+                <img
+                  src={previewDocument.image_url}
+                  alt={`Uploaded document ${previewDocument.file_case || previewDocument.number || previewDocument.id}`}
+                  className="h-full w-full object-contain"
+                />
+              ) : (
+                <object
+                  data={previewDocument.image_url}
+                  type="application/pdf"
+                  aria-label={`Uploaded PDF ${previewDocument.file_case || previewDocument.number || previewDocument.id}`}
+                  className="h-full w-full rounded-lg bg-white"
+                >
+                  <div className="flex h-full flex-col items-center justify-center gap-3 rounded-lg bg-white px-8 text-center">
+                    <FileText size={36} className="text-[#007EA7]" />
+                    <p className="font-montserrat text-[13px] font-medium text-[#10233A]">This browser cannot display the uploaded document.</p>
+                    <a href={previewDocument.image_url} target="_blank" rel="noreferrer" className="font-montserrat text-[13px] font-semibold text-[#007EA7]">Open document</a>
+                  </div>
+                </object>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
 
       {selectedDocument && (
         <>
